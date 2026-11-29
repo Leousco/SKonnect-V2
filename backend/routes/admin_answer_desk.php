@@ -35,6 +35,33 @@ function answerDeskBool($value): bool
         || $value === 't' || $value === 'true';
 }
 
+function answerDeskCounts(PDO $db): array
+{
+    $stmt = $db->query(
+        "SELECT
+            COUNT(*) FILTER (WHERE q.status = 'pending' AND q.is_active = TRUE) AS pending,
+            COUNT(*) FILTER (WHERE q.status = 'answered' AND q.is_active = TRUE) AS live,
+            COUNT(*) FILTER (WHERE q.is_active = FALSE OR q.status = 'dismissed') AS taken_down,
+            COUNT(*) FILTER (
+                WHERE EXISTS (
+                    SELECT 1 FROM chatbot_answer_flags ff
+                    WHERE ff.question_id = q.id AND ff.resolved = FALSE
+                )
+                OR (q.status = 'answered' AND q.is_active = TRUE
+                    AND q.review_by IS NOT NULL AND q.review_by < CURRENT_DATE)
+            ) AS attention
+         FROM chatbot_questions q"
+    );
+    $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    return [
+        'pending' => (int) ($row['pending'] ?? 0),
+        'live' => (int) ($row['live'] ?? 0),
+        'taken_down' => (int) ($row['taken_down'] ?? 0),
+        'attention' => (int) ($row['attention'] ?? 0),
+    ];
+}
+
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
 $actorId = (int) ($_SESSION['user_id'] ?? 0);
 if ($actorId < 1) {
@@ -43,9 +70,19 @@ if ($actorId < 1) {
 
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     $filter = $_GET['filter'] ?? 'pending';
-    $filters = ['pending', 'answered', 'retracted', 'dismissed', 'flagged', 'review'];
+    $filters = ['pending', 'answered', 'retracted', 'dismissed', 'flagged', 'review', 'taken_down', 'attention'];
     if (!in_array($filter, $filters, true)) {
         answerDeskResponse('error', 'Invalid filter.', [], 400);
+    }
+
+    $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+    if (mb_strlen($search, 'UTF-8') > 120) {
+        $search = mb_substr($search, 0, 120, 'UTF-8');
+    }
+    $perPage = 9;
+    $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($page === false) {
+        $page = 1;
     }
 
     $conditions = [];
@@ -72,10 +109,41 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
             $conditions[] = "q.status = 'answered' AND q.is_active = TRUE
                              AND q.review_by IS NOT NULL AND q.review_by < CURRENT_DATE";
             break;
+        case 'taken_down':
+            $conditions[] = "(q.is_active = FALSE OR q.status = 'dismissed')";
+            break;
+        case 'attention':
+            $conditions[] = "(EXISTS (
+                    SELECT 1 FROM chatbot_answer_flags ff
+                    WHERE ff.question_id = q.id AND ff.resolved = FALSE
+                ) OR (q.status = 'answered' AND q.is_active = TRUE
+                    AND q.review_by IS NOT NULL AND q.review_by < CURRENT_DATE))";
+            break;
     }
+
+    $params = [];
+    if ($search !== '') {
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+        $conditions[] = "(q.question ILIKE :search ESCAPE '\\'
+            OR q.answer ILIKE :search ESCAPE '\\'
+            OR q.keywords ILIKE :search ESCAPE '\\')";
+        $params[':search'] = '%' . $escaped . '%';
+    }
+    $where = implode(' AND ', $conditions);
 
     try {
         $db = (new Database())->getConnection();
+
+        $countStmt = $db->prepare("SELECT COUNT(*) FROM chatbot_questions q WHERE {$where}");
+        foreach ($params as $key => $value) {
+            $countStmt->bindValue($key, $value, PDO::PARAM_STR);
+        }
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
         $stmt = $db->prepare(
             "SELECT q.id, q.question, q.status, q.answer, q.keywords, q.asked_count,
                     q.source, q.first_asked_by, q.answered_at, q.review_by, q.flag_count,
@@ -95,9 +163,15 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
              FROM chatbot_questions q
              LEFT JOIN users answerer ON answerer.id = q.answered_by
              LEFT JOIN users editor ON editor.id = q.updated_by
-             WHERE " . implode(' AND ', $conditions) . "
-             ORDER BY q.created_at DESC, q.id DESC"
+             WHERE {$where}
+             ORDER BY q.created_at DESC, q.id DESC
+             LIMIT :limit OFFSET :offset"
         );
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($items as &$item) {
@@ -108,10 +182,28 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
             $item['flags'] = json_decode((string) $item['flags'], true) ?: [];
         }
         unset($item);
-        answerDeskResponse('success', 'OK', $items);
+        answerDeskResponse('success', 'OK', [
+            'items' => $items,
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => $totalPages,
+            'counts' => answerDeskCounts($db),
+            'q' => $search,
+        ]);
     } catch (Throwable $e) {
         error_log('Answer Desk list failed.');
         answerDeskResponse('error', 'Unable to load Answer Desk questions.', [], 500);
+    }
+}
+
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'counts') {
+    try {
+        $db = (new Database())->getConnection();
+        answerDeskResponse('success', 'OK', answerDeskCounts($db));
+    } catch (Throwable $e) {
+        error_log('Answer Desk counts failed.');
+        answerDeskResponse('error', 'Unable to load Answer Desk counts.', [], 500);
     }
 }
 
@@ -145,7 +237,7 @@ if ($reviewBy === false) {
 if (mb_strlen($keywords, 'UTF-8') > 500) {
     answerDeskResponse('error', 'Keywords must be 500 characters or fewer.', [], 400);
 }
-if (in_array($action, ['answer', 'edit_answer', 'manual_add'], true)) {
+if (in_array($action, ['answer', 'edit_answer', 'restore', 'manual_add'], true)) {
     if ($answer === '' || mb_strlen($answer, 'UTF-8') > 1500) {
         answerDeskResponse('error', 'Answer is required and must be 1,500 characters or fewer.', [], 400);
     }
@@ -267,6 +359,40 @@ try {
                 'target_id' => $questionId,
                 'notes' => $auditNote,
             ]);
+        } elseif ($action === 'restore') {
+            if ($row['status'] !== 'answered' || answerDeskBool($row['is_active'])) {
+                $db->rollBack();
+                answerDeskResponse('error', 'Only a taken-down answer can be republished.', [], 409);
+            }
+            if (is_string($row['answer']) && $row['answer'] !== '') {
+                $revision = $db->prepare(
+                    "INSERT INTO chatbot_question_revisions (question_id, actor_id, answer, action)
+                     VALUES (:question_id, :actor_id, :answer, 'edit')"
+                );
+                $revision->execute([
+                    ':question_id' => $questionId,
+                    ':actor_id' => $actorId,
+                    ':answer' => $row['answer'],
+                ]);
+            }
+            $stmt = $db->prepare(
+                "UPDATE chatbot_questions
+                 SET answer = :answer, keywords = :keywords, is_active = TRUE,
+                     updated_by = :updated_by, review_by = :review_by
+                 WHERE id = :id"
+            );
+            $stmt->execute([
+                ':answer' => $answer,
+                ':keywords' => $keywords !== '' ? $keywords : null,
+                ':updated_by' => $actorId,
+                ':review_by' => $reviewBy,
+                ':id' => $questionId,
+            ]);
+            $log->log($actorId, 'chatbot_answer_republished', [
+                'target_type' => 'chatbot_question',
+                'target_id' => $questionId,
+                'notes' => 'Community FAQ answer edited and republished.',
+            ]);
         } elseif ($action === 'retract') {
             if ($row['status'] !== 'answered' || !answerDeskBool($row['is_active'])) {
                 $db->rollBack();
@@ -320,6 +446,22 @@ try {
                 'target_type' => 'chatbot_question',
                 'target_id' => $questionId,
                 'notes' => 'Community question dismissed.',
+            ]);
+        } elseif ($action === 'reopen') {
+            if ($row['status'] !== 'dismissed') {
+                $db->rollBack();
+                answerDeskResponse('error', 'Only a dismissed question can be reopened.', [], 409);
+            }
+            $stmt = $db->prepare(
+                "UPDATE chatbot_questions
+                 SET status = 'pending', is_active = TRUE, updated_by = :actor
+                 WHERE id = :id"
+            );
+            $stmt->execute([':actor' => $actorId, ':id' => $questionId]);
+            $log->log($actorId, 'chatbot_question_reopened', [
+                'target_type' => 'chatbot_question',
+                'target_id' => $questionId,
+                'notes' => 'Dismissed question reopened to the pending queue.',
             ]);
         } elseif ($action === 'resolve_flag') {
             $flagId = filter_var($request['flag_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

@@ -9,6 +9,8 @@ class AIKnowledgeGap
     private const MAX_FAQS = 30;
     private const RANKED_FAQS = 5;
     private const SIMILARITY_THRESHOLD = 0.5;
+    private const RETRIEVAL_SIMILARITY_THRESHOLD = 0.25;
+    private const MAX_SEARCH_TOKENS = 12;
 
     private PDO $conn;
 
@@ -38,30 +40,34 @@ class AIKnowledgeGap
         }
 
         $normalized = self::normalize($message);
+        $tokens = self::searchTokens($message);
+        $tsQuery = $tokens !== [] ? implode(' | ', $tokens) : 'zzzznomatch';
+        $patterns = self::postgresArrayLiteral(self::keywordPatterns($tokens));
+
         $stmt = $this->conn->prepare(
             "SELECT id, question, answer, keywords
              FROM chatbot_questions
              WHERE status = 'answered' AND is_active = TRUE
                AND (
-                    search_vector @@ plainto_tsquery('simple', :query)
+                    search_vector @@ to_tsquery('simple', :query)
                     OR similarity(question_normalized, :normalized) >= :threshold
-                    OR keywords ILIKE :keyword_search
+                    OR keywords ILIKE ANY(CAST(:patterns AS text[]))
                )
              ORDER BY (
-                ts_rank(search_vector, plainto_tsquery('simple', :query_rank))
+                ts_rank(search_vector, to_tsquery('simple', :query_rank))
                 + similarity(question_normalized, :normalized_rank)
-                + CASE WHEN keywords ILIKE :keyword_rank THEN 1 ELSE 0 END
+                + CASE WHEN keywords ILIKE ANY(CAST(:patterns_rank AS text[])) THEN 1 ELSE 0 END
              ) DESC, updated_at DESC
              LIMIT " . self::RANKED_FAQS
         );
         $stmt->execute([
-            ':query' => $message,
-            ':query_rank' => $message,
+            ':query' => $tsQuery,
+            ':query_rank' => $tsQuery,
             ':normalized' => $normalized,
             ':normalized_rank' => $normalized,
-            ':threshold' => self::SIMILARITY_THRESHOLD,
-            ':keyword_search' => '%' . $message . '%',
-            ':keyword_rank' => '%' . $message . '%',
+            ':threshold' => self::RETRIEVAL_SIMILARITY_THRESHOLD,
+            ':patterns' => $patterns,
+            ':patterns_rank' => $patterns,
         ]);
         return $this->cleanFaqRows($stmt->fetchAll(PDO::FETCH_ASSOC));
     }
@@ -226,6 +232,46 @@ class AIKnowledgeGap
     {
         $text = mb_strtolower(trim($text), 'UTF-8');
         return preg_replace('/\s+/u', ' ', $text) ?? '';
+    }
+
+    private static function searchTokens(string $message): array
+    {
+        $parts = preg_split(
+            '/[^\p{L}\p{N}]+/u',
+            mb_strtolower($message, 'UTF-8'),
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        ) ?: [];
+
+        $tokens = [];
+        foreach ($parts as $part) {
+            if (mb_strlen($part, 'UTF-8') < 3) {
+                continue;
+            }
+            $tokens[$part] = true;
+            if (count($tokens) >= self::MAX_SEARCH_TOKENS) {
+                break;
+            }
+        }
+
+        return array_keys($tokens);
+    }
+
+    private static function keywordPatterns(array $tokens): array
+    {
+        return array_map(static function (string $token): string {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $token);
+            return '%' . $escaped . '%';
+        }, $tokens);
+    }
+
+    private static function postgresArrayLiteral(array $values): string
+    {
+        $escaped = array_map(static function (string $value): string {
+            return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $value) . '"';
+        }, $values);
+
+        return '{' . implode(',', $escaped) . '}';
     }
 
     private function findSimilarQuestion(string $normalized): ?array

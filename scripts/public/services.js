@@ -12,12 +12,50 @@ document.addEventListener('DOMContentLoaded', () => {
     const cards        = Array.from(document.querySelectorAll('.pub-svc-card'));
     const noResults    = document.getElementById('pub-no-results');
     const svcCount     = document.getElementById('pub-svc-count');
+    const pagination   = document.getElementById('pub-svc-pagination');
+    const pageNumbers  = document.getElementById('pub-svc-page-numbers');
+    const previousPage = document.getElementById('pub-svc-page-prev');
+    const nextPage     = document.getElementById('pub-svc-page-next');
+    const listTable    = document.getElementById('pub-list-table');
+    const serviceGrid  = document.getElementById('pub-svc-grid');
+    const viewButtons  = Array.from(document.querySelectorAll('.pub-view-button'));
+    const mobileViewQuery = window.matchMedia('(max-width: 600px)');
+    const viewPreferenceKey = 'skonnect-services-view';
+    const servicesPerPage = 9;
+    let currentPage = 1;
+
+    function getSavedView() {
+        return window.localStorage.getItem(viewPreferenceKey) === 'list' ? 'list' : 'cards';
+    }
+
+    function setServiceView(view, savePreference = false) {
+        const selectedView = mobileViewQuery.matches ? 'cards' : view;
+        serviceGrid?.setAttribute('data-view', selectedView);
+        listTable?.classList.toggle('is-list-view', selectedView === 'list');
+        viewButtons.forEach(button => {
+            button.setAttribute('aria-pressed', String(button.dataset.view === selectedView));
+        });
+
+        if (savePreference) window.localStorage.setItem(viewPreferenceKey, view);
+    }
+
+    setServiceView(getSavedView());
+    viewButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const view = button.dataset.view;
+            if ((view !== 'cards' && view !== 'list') || mobileViewQuery.matches) return;
+            setServiceView(view, true);
+        });
+    });
+    const syncResponsiveView = () => setServiceView(getSavedView());
+    mobileViewQuery.addEventListener('change', syncResponsiveView);
+    window.addEventListener('resize', syncResponsiveView);
 
     function filterCards() {
         const query    = searchInput.value.toLowerCase().trim();
         const category = catSelect.value;
         const type     = typeSelect.value;
-        let   visible  = 0;
+        const matchingCards = [];
 
         cards.forEach(card => {
             const title   = card.querySelector('.pub-card-title')?.textContent.toLowerCase()  || '';
@@ -29,18 +67,80 @@ document.addEventListener('DOMContentLoaded', () => {
             const matchCategory = category === 'all' || cardCat  === category;
             const matchType     = type     === 'all' || cardType === type;
 
-            const show = matchSearch && matchCategory && matchType;
-            card.style.display = show ? '' : 'none';
-            if (show) visible++;
+            if (matchSearch && matchCategory && matchType) matchingCards.push(card);
         });
 
-        if (noResults) noResults.style.display = visible === 0 ? 'flex' : 'none';
-        if (svcCount)  svcCount.textContent = `Showing ${visible} service${visible !== 1 ? 's' : ''}`;
+        const pageCount = Math.ceil(matchingCards.length / servicesPerPage);
+        currentPage = Math.min(currentPage, Math.max(pageCount, 1));
+        const firstItem = (currentPage - 1) * servicesPerPage;
+        const pageCards = new Set(matchingCards.slice(firstItem, firstItem + servicesPerPage));
+
+        cards.forEach(card => {
+            card.style.display = pageCards.has(card) ? '' : 'none';
+        });
+
+        if (noResults) noResults.style.display = matchingCards.length === 0 && cards.length > 0 ? 'flex' : 'none';
+        if (svcCount) svcCount.textContent = `Showing ${matchingCards.length} service${matchingCards.length !== 1 ? 's' : ''}`;
+        renderPagination(pageCount);
     }
 
-    searchInput?.addEventListener('input',  filterCards);
-    catSelect?.addEventListener('change',   filterCards);
-    typeSelect?.addEventListener('change',  filterCards);
+    function renderPagination(pageCount) {
+        if (!pagination || !pageNumbers || !previousPage || !nextPage) return;
+
+        pagination.hidden = pageCount <= 1;
+        pageNumbers.replaceChildren();
+        if (pageCount <= 1) return;
+
+        previousPage.disabled = currentPage === 1;
+        nextPage.disabled = currentPage === pageCount;
+
+        const pageItems = new Set([1, pageCount, currentPage - 1, currentPage, currentPage + 1]);
+        let previousNumber = 0;
+        Array.from(pageItems)
+            .filter(page => page >= 1 && page <= pageCount)
+            .sort((a, b) => a - b)
+            .forEach(page => {
+                if (previousNumber && page - previousNumber > 1) {
+                    const ellipsis = document.createElement('span');
+                    ellipsis.className = 'pagination-ellipsis';
+                    ellipsis.textContent = '…';
+                    pageNumbers.append(ellipsis);
+                }
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `page-num${page === currentPage ? ' active' : ''}`;
+                button.textContent = String(page);
+                button.setAttribute('aria-label', `Page ${page}`);
+                button.setAttribute('aria-current', page === currentPage ? 'page' : 'false');
+                button.addEventListener('click', () => {
+                    currentPage = page;
+                    filterCards();
+                });
+                pageNumbers.append(button);
+                previousNumber = page;
+            });
+    }
+
+    function resetPageAndFilter() {
+        currentPage = 1;
+        filterCards();
+    }
+
+    previousPage?.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage--;
+            filterCards();
+        }
+    });
+    nextPage?.addEventListener('click', () => {
+        currentPage++;
+        filterCards();
+    });
+    searchInput?.addEventListener('input', resetPageAndFilter);
+    catSelect?.addEventListener('change', resetPageAndFilter);
+    typeSelect?.addEventListener('change', resetPageAndFilter);
+    filterCards();
 
     function updateTitleStates() {
         cards.forEach(card => {
@@ -206,6 +306,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelectorAll('.pub-view-btn').forEach(btn => btn.addEventListener('click', () => openModal(btn)));
+    document.querySelectorAll('.pub-list-row').forEach(row => {
+        function openRowDetails() {
+            const card = cards.find(serviceCard => serviceCard.dataset.id === row.dataset.id);
+            const detailsButton = card?.querySelector('.pub-card-view .pub-view-btn');
+            if (detailsButton) openModal(detailsButton);
+        }
+
+        row.addEventListener('click', event => {
+            if (event.target.closest('button')) return;
+            openRowDetails();
+        });
+        row.addEventListener('keydown', event => {
+            if (event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
+            event.preventDefault();
+            openRowDetails();
+        });
+    });
     closeBtn?.addEventListener('click',  closeModal);
     cancelBtn?.addEventListener('click', closeModal);
     overlay?.addEventListener('click', e => { if (e.target === overlay) closeModal(); });

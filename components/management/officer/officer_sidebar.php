@@ -120,12 +120,6 @@ function offIsGroupOpen(array $pages): string {
                 </a>
             </li>
 
-        </ul>
-
-        
-        <div class="sidebar-section-title">User Management</div>
-        <ul>
-
             
             <li class="<?= offIsActive('officer_users.php') ?>">
                 <a href="officer_users.php">

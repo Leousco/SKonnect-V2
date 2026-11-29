@@ -177,12 +177,37 @@ if (!empty($_SESSION['user_id'])) {
         <section class="pub-services-section">
             <div class="pub-panel-header">
                 <h2 class="pub-section-label">Available Services</h2>
-                <span class="pub-svc-count" id="pub-svc-count">
-                    Showing <?= count($services) ?> service<?= count($services) !== 1 ? 's' : '' ?>
-                </span>
+                <div class="pub-results-controls">
+                    <span class="pub-svc-count" id="pub-svc-count">
+                        Showing <?= count($services) ?> service<?= count($services) !== 1 ? 's' : '' ?>
+                    </span>
+                    <div class="pub-view-switch" role="group" aria-label="Service view">
+                        <button class="pub-view-button" type="button" data-view="cards" aria-label="Card view" aria-pressed="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.5h7.5v6.75h-7.5zM15 4.5h5.25v6.75H15zM3.75 15h7.5v4.5h-7.5zM15 15h5.25v4.5H15z" />
+                            </svg>
+                        </button>
+                        <button class="pub-view-button" type="button" data-view="list" aria-label="List view" aria-pressed="false">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6h12M8.25 12h12m-12 6h12M3.75 6h.008v.008H3.75V6Zm0 6h.008v.008H3.75V12Zm0 6h.008v.008H3.75V18Z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <div class="pub-services-grid" id="pub-svc-grid">
+            <div class="pub-list-table" id="pub-list-table">
+                <?php if (!empty($services)) : ?>
+                <div class="pub-list-header">
+                    <span>Service</span>
+                    <span>Category</span>
+                    <span>Eligibility</span>
+                    <span>Processing</span>
+                    <span>Status</span>
+                    <span>Action</span>
+                </div>
+                <?php endif; ?>
+                <div class="pub-services-grid" id="pub-svc-grid" data-view="cards">
 
                 <?php if (empty($services)) : ?>
                     <p class="pub-no-results" style="display:block;">No services are currently available.</p>
@@ -201,8 +226,9 @@ if (!empty($_SESSION['user_id'])) {
                         $attNames     = $svc['attachment_name'] ? array_filter(array_map('trim', explode(',', $svc['attachment_name']))) : [];
                         $attPaths     = $svc['attachment_path'] ? array_values(array_filter(array_map('trim', explode(',', $svc['attachment_path'])))) : [];
                     ?>
-                        <article class="pub-svc-card <?= $hasCapacity ? 'pub-svc-card--capacity' : '' ?>" data-category="<?= htmlspecialchars($svc['category']) ?>" data-type="<?= htmlspecialchars($svc['service_type']) ?>" data-status="<?= $displayStatus ?>">
+                        <article class="pub-svc-card <?= $hasCapacity ? 'pub-svc-card--capacity' : '' ?>" data-id="<?= $svc['id'] ?>" data-category="<?= htmlspecialchars($svc['category']) ?>" data-type="<?= htmlspecialchars($svc['service_type']) ?>" data-status="<?= $displayStatus ?>">
 
+                            <div class="pub-card-view">
                             <div class="pub-card-body">
 
                                 
@@ -281,10 +307,42 @@ if (!empty($_SESSION['user_id'])) {
                                 </div>
 
                             </div>
+                            </div>
+                            <div class="pub-list-row" data-id="<?= $svc['id'] ?>" tabindex="0" aria-label="View details for <?= htmlspecialchars($svc['name']) ?>">
+                                <div class="pub-list-service">
+                                    <span class="pub-list-icon svc-icon-<?= htmlspecialchars($svc['category']) ?>"><?= $icon ?></span>
+                                    <span class="pub-list-name"><?= htmlspecialchars($svc['name']) ?></span>
+                                </div>
+                                <span class="pub-list-category pub-cat-tag res-cat-<?= htmlspecialchars($svc['category']) ?>"><?= htmlspecialchars($meta['label']) ?></span>
+                                <span class="pub-list-value" title="<?= htmlspecialchars($svc['eligibility'] ?: 'Not specified') ?>"><?= htmlspecialchars($svc['eligibility'] ?: 'Not specified') ?></span>
+                                <span class="pub-list-value" title="<?= htmlspecialchars($svc['processing_time'] ?: 'Not specified') ?>"><?= htmlspecialchars($svc['processing_time'] ?: 'Not specified') ?></span>
+                                <div class="pub-list-status">
+                                    <?php if ($displayStatus === 'closed') : ?>
+                                        <span class="pub-list-status-label is-closed">
+                                            <span class="pub-list-status-dot status-dot-closed"></span>Closed
+                                        </span>
+                                    <?php elseif ($hasCapacity) : ?>
+                                        <span class="pub-list-capacity"><span class="pub-list-status-dot status-dot-open"></span><?= $svc['current_count'] ?> / <?= $svc['max_capacity'] ?> filled</span>
+                                        <span class="pub-list-capacity-bar" aria-hidden="true">
+                                            <span class="<?= $isLimited ? 'bar-warn' : '' ?>" style="width:<?= min(100, round(($svc['current_count'] / $svc['max_capacity']) * 100)) ?>%"></span>
+                                        </span>
+                                    <?php else : ?>
+                                        <span class="pub-list-status-label is-open">
+                                            <span class="pub-list-status-dot status-dot-open"></span>Open
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="pub-list-action">
+                                    <button class="pub-view-btn pub-list-details-button" type="button" data-service="<?= htmlspecialchars($svc['name']) ?>" data-icon="<?= htmlspecialchars($icon) ?>" data-category-key="<?= htmlspecialchars($svc['category']) ?>" data-type-label="<?= htmlspecialchars($typeLabel) ?>" data-status="<?= $displayStatus ?>" data-description="<?= htmlspecialchars($svc['description']) ?>" data-eligibility="<?= htmlspecialchars($svc['eligibility'] ?? '—') ?>" data-processing="<?= htmlspecialchars($svc['processing_time'] ?? '—') ?>" data-requirements="<?= htmlspecialchars($svc['requirements'] ?? '') ?>" data-contact="<?= htmlspecialchars($svc['contact_info'] ?? '') ?>" data-capacity="<?= $hasCapacity ? $svc['current_count'] . '/' . $svc['max_capacity'] : '' ?>" data-attachment-names="<?= htmlspecialchars(implode(',', $attNames)) ?>" data-attachment-paths="<?= htmlspecialchars(implode(',', $attPaths)) ?>" data-is-info="<?= $isInfoOnly ? '1' : '0' ?>" aria-label="View details for <?= htmlspecialchars($svc['name']) ?>">
+                                        Details
+                                    </button>
+                                </div>
+                            </div>
                         </article>
                     <?php endforeach; ?>
                 <?php endif; ?>
 
+                </div>
             </div>
 
             <div class="pub-no-results" id="pub-no-results" style="display:none;">
@@ -293,6 +351,11 @@ if (!empty($_SESSION['user_id'])) {
                 </svg>
                 <p>No services match your search.</p>
             </div>
+            <nav class="pagination-section pub-pagination" id="pub-svc-pagination" aria-label="Services pages" hidden>
+                <button class="page-btn" id="pub-svc-page-prev" type="button" aria-label="Previous page">Previous</button>
+                <div class="page-numbers" id="pub-svc-page-numbers"></div>
+                <button class="page-btn" id="pub-svc-page-next" type="button" aria-label="Next page">Next</button>
+            </nav>
         </section>
 
     </main>

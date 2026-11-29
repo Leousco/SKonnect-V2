@@ -27,37 +27,70 @@ RoleMiddleware::requireOfficerOrAbove();
         include __DIR__ . '/../../../components/management/admin/admin_topbar.php';
         ?>
         <section class="answer-desk" id="answer-desk" data-endpoint="../../../backend/routes/admin_answer_desk.php">
-            <header class="answer-desk-heading">
-                <div>
-                    <h1>SK Answer Desk</h1>
-                    <p>Questions Kaya could not answer yet, with approved answers ready to teach it.</p>
-                </div>
-                <button class="answer-desk-primary" type="button" id="answer-desk-add-toggle">Add manual FAQ</button>
-            </header>
-            <form class="answer-desk-form answer-desk-manual-form" id="answer-desk-manual-form" hidden>
+            <div class="ad-toolbar">
+                <p class="ad-subtitle">Questions Kaya could not answer yet, with approved answers ready to teach it.</p>
+                <button class="ad-btn ad-btn--primary" type="button" id="answer-desk-add-toggle">Add manual FAQ</button>
+            </div>
+
+            <form class="ad-form ad-manual-form" id="answer-desk-manual-form" hidden>
                 <h2>Add a community answer</h2>
                 <label>Question <input name="question" type="text" maxlength="300" required></label>
                 <label>Answer <textarea name="answer" maxlength="1500" rows="4" required></textarea></label>
-                <div class="answer-desk-form-row">
+                <div class="ad-form-row">
                     <label>Keywords or aliases <input name="keywords" type="text" maxlength="500"></label>
                     <label>Review by <input name="review_by" type="date"></label>
                 </div>
-                <div class="answer-desk-form-actions">
-                    <button class="answer-desk-primary" type="submit">Save FAQ</button>
-                    <button class="answer-desk-secondary" type="button" id="answer-desk-add-cancel">Cancel</button>
+                <div class="ad-form-actions">
+                    <button class="ad-btn ad-btn--primary" type="submit">Save FAQ</button>
+                    <button class="ad-btn ad-btn--ghost" type="button" id="answer-desk-add-cancel">Cancel</button>
                 </div>
             </form>
-            <nav class="answer-desk-filters" aria-label="Filter questions">
-                <button type="button" data-filter="pending" class="is-selected">Pending</button>
-                <button type="button" data-filter="answered">Answered</button>
-                <button type="button" data-filter="retracted">Retracted</button>
-                <button type="button" data-filter="dismissed">Dismissed</button>
-                <button type="button" data-filter="flagged">Flagged</button>
-                <button type="button" data-filter="review">Needs review</button>
-            </nav>
-            <div class="answer-desk-list" id="answer-desk-list" aria-live="polite">
-                <p class="answer-desk-message">Loading questions…</p>
+
+            <div class="ad-controls">
+                <div class="ad-tabs" role="tablist" aria-label="Answer Desk views">
+                    <button type="button" class="ad-tab is-selected" role="tab" aria-selected="true" aria-controls="answer-desk-panel" data-filter="pending">Pending <span class="ad-tab-count" data-count="pending">0</span></button>
+                    <button type="button" class="ad-tab" role="tab" aria-selected="false" aria-controls="answer-desk-panel" data-filter="answered" tabindex="-1">Live <span class="ad-tab-count" data-count="live">0</span></button>
+                    <button type="button" class="ad-tab" role="tab" aria-selected="false" aria-controls="answer-desk-panel" data-filter="taken_down" tabindex="-1">Taken down <span class="ad-tab-count" data-count="taken_down">0</span></button>
+                    <button type="button" class="ad-tab" role="tab" aria-selected="false" aria-controls="answer-desk-panel" data-filter="attention" tabindex="-1">Needs attention <span class="ad-tab-count" data-count="attention">0</span></button>
+                </div>
+                <div class="ad-search">
+                    <svg class="ad-search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+                    <input type="search" id="answer-desk-search" placeholder="Search questions, answers, keywords…" aria-label="Search Answer Desk" autocomplete="off">
+                </div>
             </div>
+
+            <div class="ad-panel" id="answer-desk-panel" role="tabpanel" aria-label="Answer Desk questions" aria-live="polite">
+                <div class="ad-panel-head">
+                    <h2 class="ad-panel-title" id="answer-desk-panel-title">Pending</h2>
+                    <span class="ad-panel-count" id="answer-desk-panel-count">Showing 0 questions</span>
+                </div>
+                <div class="ad-table-wrap">
+                    <table class="ad-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Question</th>
+                                <th scope="col">Status</th>
+                                <th scope="col" class="ad-col-asks">Asks</th>
+                                <th scope="col">Last updated</th>
+                                <th scope="col" class="ad-col-actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="answer-desk-list">
+                            <tr><td colspan="5"><p class="ad-message">Loading questions…</p></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="ad-empty" id="answer-desk-empty" hidden>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>
+                    <p id="answer-desk-empty-text">No questions in this view.</p>
+                </div>
+            </div>
+
+            <nav class="ad-pagination" id="answer-desk-pagination" aria-label="Answer Desk pages" hidden>
+                <button class="ad-page-btn" type="button" id="answer-desk-prev">‹ Previous</button>
+                <div class="ad-page-numbers" id="answer-desk-pages"></div>
+                <button class="ad-page-btn" type="button" id="answer-desk-next">Next ›</button>
+            </nav>
         </section>
     </main>
 </div>

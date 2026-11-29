@@ -429,25 +429,33 @@ RoleMiddleware::requireAuth();
                                     <span class="svc-list-value" title="<?= htmlspecialchars($svc['eligibility'] ?: 'Not specified') ?>"><?= htmlspecialchars($svc['eligibility'] ?: 'Not specified') ?></span>
                                     <span class="svc-list-value" title="<?= htmlspecialchars($svc['processing_time'] ?: 'Not specified') ?>"><?= htmlspecialchars($svc['processing_time'] ?: 'Not specified') ?></span>
                                     <div class="svc-list-status">
-                                        <?php if ($hasCapacity) : ?>
+                                        <?php if ($displayStatus === 'closed') : ?>
+                                            <span class="svc-list-status-label is-closed">
+                                                <span class="svc-list-status-dot status-dot-closed"></span>Closed
+                                            </span>
+                                        <?php elseif ($hasCapacity) : ?>
                                             <span class="svc-list-capacity"><span class="svc-list-status-dot status-dot-open"></span><?= $svc['current_count'] ?> / <?= $svc['max_capacity'] ?> filled</span>
                                             <span class="svc-list-capacity-bar" aria-hidden="true">
                                                 <span class="<?= $capacityFull ? 'bar-full' : ($isLimited ? 'bar-warn' : '') ?>" style="width:<?= min(100, round(($svc['current_count'] / $svc['max_capacity']) * 100)) ?>%"></span>
                                             </span>
                                         <?php else : ?>
-                                            <span class="svc-list-status-label <?= $displayStatus === 'closed' ? 'is-closed' : 'is-open' ?>">
-                                                <span class="svc-list-status-dot <?= $displayStatus === 'closed' ? 'status-dot-closed' : 'status-dot-open' ?>"></span><?= $displayStatus === 'closed' ? 'Closed' : 'Open' ?>
+                                            <span class="svc-list-status-label is-open">
+                                                <span class="svc-list-status-dot status-dot-open"></span>Open
                                             </span>
                                         <?php endif; ?>
                                     </div>
                                     <div class="svc-list-action">
-                                        <?php if ($alreadyApplied) : ?>
+                                        <?php if ($isInfoOnly) : ?>
+                                            <button class="btn-ghost-portal svc-list-action-button svc-list-details-button res-view-btn" data-id="<?= $svc['id'] ?>" data-service="<?= htmlspecialchars($svc['name']) ?>" data-icon="<?= htmlspecialchars($icon) ?>" data-category="<?= htmlspecialchars($meta['label']) ?>" data-category-key="<?= htmlspecialchars($svc['category']) ?>" data-type="<?= htmlspecialchars($svc['service_type']) ?>" data-type-label="<?= htmlspecialchars($typeLabel) ?>" data-status="<?= $displayStatus ?>" data-description="<?= htmlspecialchars($svc['description']) ?>" data-eligibility="<?= htmlspecialchars($svc['eligibility'] ?? '—') ?>" data-processing="<?= htmlspecialchars($svc['processing_time'] ?? '—') ?>" data-requirements="<?= htmlspecialchars($svc['requirements'] ?? '') ?>" data-contact="<?= htmlspecialchars($svc['contact_info'] ?? '') ?>" data-capacity="<?= $hasCapacity ? $svc['current_count'] . '/' . $svc['max_capacity'] : '' ?>" data-attachment-names="<?= htmlspecialchars(implode(',', $attNames)) ?>" data-attachment-paths="<?= htmlspecialchars(implode(',', $attPaths)) ?>" aria-label="View details for <?= htmlspecialchars($svc['name']) ?>">
+                                                Details
+                                            </button>
+                                        <?php elseif ($alreadyApplied) : ?>
                                             <button class="btn-primary-portal svc-list-action-button" disabled>✓ Applied</button>
-                                        <?php elseif ($isOpen && !$isInfoOnly) : ?>
+                                        <?php elseif ($isOpen) : ?>
                                             <button class="btn-primary-portal svc-list-action-button svc-apply-btn" data-id="<?= $svc['id'] ?>" data-service="<?= htmlspecialchars($svc['name']) ?>" data-icon="<?= htmlspecialchars($icon) ?>" data-category-key="<?= htmlspecialchars($svc['category']) ?>" data-type="<?= htmlspecialchars($svc['service_type']) ?>" data-eligibility="<?= htmlspecialchars($svc['eligibility'] ?? '—') ?>" data-processing="<?= htmlspecialchars($svc['processing_time'] ?? '—') ?>" data-requirements="<?= htmlspecialchars($svc['requirements'] ?? '') ?>">
                                                 <?= $btnLabel ?>
                                             </button>
-                                        <?php elseif (!$isInfoOnly) : ?>
+                                        <?php else : ?>
                                             <button class="btn-primary-portal svc-list-action-button" disabled><?= $capacityFull ? 'Slots Full' : 'Closed' ?></button>
                                         <?php endif; ?>
                                     </div>
@@ -462,6 +470,11 @@ RoleMiddleware::requireAuth();
                 <div class="no-results" id="no-results" style="display:none;">
                     <p>No services match your search.</p>
                 </div>
+                <nav class="pagination-section svc-pagination" id="svc-pagination" aria-label="Services pages" hidden>
+                    <button class="page-btn" id="svc-page-prev" type="button" aria-label="Previous page">Previous</button>
+                    <div class="page-numbers" id="svc-page-numbers"></div>
+                    <button class="page-btn" id="svc-page-next" type="button" aria-label="Next page">Next</button>
+                </nav>
             </section>
 
         </main>

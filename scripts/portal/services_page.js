@@ -20,11 +20,17 @@
     const cards        = Array.from(document.querySelectorAll('.res-svc-card'));
     const noResults    = document.getElementById('no-results');
     const svcCount     = document.getElementById('svc-count');
+    const pagination   = document.getElementById('svc-pagination');
+    const pageNumbers  = document.getElementById('svc-page-numbers');
+    const previousPage = document.getElementById('svc-page-prev');
+    const nextPage     = document.getElementById('svc-page-next');
     const viewTable    = document.getElementById('svc-list-table');
     const viewGrid     = document.getElementById('svc-grid');
     const viewButtons  = Array.from(document.querySelectorAll('.svc-view-button'));
     const mobileViewQuery = window.matchMedia('(max-width: 600px)');
     const viewPreferenceKey = 'skonnect-services-view';
+    const servicesPerPage = 9;
+    let currentPage = 1;
 
     function getSavedView() {
         const savedView = window.localStorage.getItem(viewPreferenceKey);
@@ -64,7 +70,7 @@
         const category = catSelect.value;
         const type     = typeSelect.value;
         const status   = statusSelect.value;
-        let   visible  = 0;
+        const matchingCards = [];
 
         cards.forEach(card => {
             const title    = card.querySelector('.ann-card-title')?.textContent.toLowerCase()  || '';
@@ -78,19 +84,85 @@
             const matchType     = type     === 'all' || cardType === type;
             const matchStatus   = status   === 'all' || cardSts === status;
 
-            const show = matchSearch && matchCategory && matchType && matchStatus;
-            card.style.display = show ? '' : 'none';
-            if (show) visible++;
+            if (matchSearch && matchCategory && matchType && matchStatus) {
+                matchingCards.push(card);
+            }
         });
 
-        noResults.style.display = visible === 0 ? 'block' : 'none';
-        if (svcCount) svcCount.textContent = `Showing ${visible} service${visible !== 1 ? 's' : ''}`;
+        const pageCount = Math.ceil(matchingCards.length / servicesPerPage);
+        currentPage = Math.min(currentPage, Math.max(pageCount, 1));
+        const firstItem = (currentPage - 1) * servicesPerPage;
+        const pageCards = new Set(matchingCards.slice(firstItem, firstItem + servicesPerPage));
+
+        cards.forEach(card => {
+            card.style.display = pageCards.has(card) ? '' : 'none';
+        });
+
+        noResults.style.display = matchingCards.length === 0 ? 'block' : 'none';
+        if (svcCount) {
+            svcCount.textContent = `Showing ${matchingCards.length} service${matchingCards.length !== 1 ? 's' : ''}`;
+        }
+        renderPagination(pageCount);
     }
 
-    searchInput?.addEventListener('input',   filterCards);
-    catSelect?.addEventListener('change',    filterCards);
-    typeSelect?.addEventListener('change',   filterCards);
-    statusSelect?.addEventListener('change', filterCards);
+    function renderPagination(pageCount) {
+        if (!pagination || !pageNumbers || !previousPage || !nextPage) return;
+
+        pagination.hidden = pageCount <= 1;
+        pageNumbers.replaceChildren();
+        if (pageCount <= 1) return;
+
+        previousPage.disabled = currentPage === 1;
+        nextPage.disabled = currentPage === pageCount;
+
+        const pageItems = new Set([1, pageCount, currentPage - 1, currentPage, currentPage + 1]);
+        let previousNumber = 0;
+        Array.from(pageItems)
+            .filter(page => page >= 1 && page <= pageCount)
+            .sort((a, b) => a - b)
+            .forEach(page => {
+                if (previousNumber && page - previousNumber > 1) {
+                    const ellipsis = document.createElement('span');
+                    ellipsis.className = 'pagination-ellipsis';
+                    ellipsis.textContent = '…';
+                    pageNumbers.append(ellipsis);
+                }
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `page-num${page === currentPage ? ' active' : ''}`;
+                button.textContent = String(page);
+                button.setAttribute('aria-label', `Page ${page}`);
+                button.setAttribute('aria-current', page === currentPage ? 'page' : 'false');
+                button.addEventListener('click', () => {
+                    currentPage = page;
+                    filterCards();
+                });
+                pageNumbers.append(button);
+                previousNumber = page;
+            });
+    }
+
+    function resetPageAndFilter() {
+        currentPage = 1;
+        filterCards();
+    }
+
+    previousPage?.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage--;
+            filterCards();
+        }
+    });
+    nextPage?.addEventListener('click', () => {
+        currentPage++;
+        filterCards();
+    });
+    searchInput?.addEventListener('input', resetPageAndFilter);
+    catSelect?.addEventListener('change', resetPageAndFilter);
+    typeSelect?.addEventListener('change', resetPageAndFilter);
+    statusSelect?.addEventListener('change', resetPageAndFilter);
+    filterCards();
 
     
 

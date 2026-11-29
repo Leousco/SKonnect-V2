@@ -2064,7 +2064,7 @@
   color: #1b2a4a;
   font-size: 13px;
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .svc-list-table.is-list-view .announcements-grid {
@@ -2103,6 +2103,13 @@
 .svc-list-table.is-list-view .res-svc-card .svc-list-row:hover,
 .svc-list-table.is-list-view .res-svc-card .svc-list-row:focus-visible {
   background: #e8f1ff;
+}
+
+.svc-list-table.is-list-view .res-svc-card .svc-list-row:hover {
+  position: relative;
+  z-index: 1;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .svc-list-table.is-list-view .svc-list-row:focus-visible {
@@ -2236,18 +2243,32 @@
 .svc-list-action-button {
   min-width: 88px;
   min-height: 36px;
+  justify-content: center;
   padding: 0 12px;
   border-radius: 8px;
   background: #1e3a6e;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
+  text-align: center;
   white-space: nowrap;
 }
 
 .svc-list-action-button:hover:not(:disabled) {
   background: #1a3a6b;
   transform: none;
+}
+
+.svc-list-action-button.svc-list-details-button {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-body);
+}
+
+.svc-list-action-button.svc-list-details-button:hover {
+  border-color: #bfcbe0;
+  background: #f6f9fd;
+  color: #1b2a4a;
 }
 
 .svc-list-action-button:disabled {
@@ -2261,4 +2282,31 @@
   .svc-view-switch {
     display: none;
   }
+}
+
+.svc-pagination[hidden] {
+  display: none;
+}
+
+.svc-pagination {
+  margin-top: 20px;
+}
+
+.svc-pagination .page-btn,
+.svc-pagination .page-num {
+  color: #1b2a4a;
+  border-color: var(--border);
+  font-family: "Poppins", sans-serif;
+}
+
+.svc-pagination .page-btn:hover:not(:disabled) {
+  background: #1e3a6e;
+  border-color: #1e3a6e;
+  color: #fff;
+}
+
+.svc-pagination .page-num.active {
+  background: #1e3a6e;
+  border-color: #1e3a6e;
+  color: #fff;
 }

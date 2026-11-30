@@ -16,9 +16,6 @@
     };
     const searchInput = document.getElementById('answer-desk-search');
     const panel = document.getElementById('answer-desk-panel');
-    const panelTitle = document.getElementById('answer-desk-panel-title');
-    const panelCount = document.getElementById('answer-desk-panel-count');
-    const tableWrap = root.querySelector('.ad-table-wrap');
     const emptyBox = document.getElementById('answer-desk-empty');
     const emptyText = document.getElementById('answer-desk-empty-text');
     const pagination = document.getElementById('answer-desk-pagination');
@@ -27,12 +24,6 @@
     const nextBtn = document.getElementById('answer-desk-next');
 
     const PER_PAGE = 9;
-    const titles = {
-        pending: 'Pending',
-        answered: 'Live',
-        taken_down: 'Taken down',
-        attention: 'Needs attention',
-    };
     const emptyCopy = {
         pending: 'No questions waiting for an answer. Kaya is caught up.',
         answered: 'No live answers yet. Answer a pending question to teach Kaya.',
@@ -57,7 +48,7 @@
     const notify = (message, isError = false) => {
         let notice = document.getElementById('answer-desk-notice');
         if (!notice) {
-            notice = element('p', 'ad-notice');
+            notice = element('p', 'qa-desk-notice');
             notice.id = 'answer-desk-notice';
             notice.setAttribute('role', 'status');
             root.insertBefore(notice, manualForm);
@@ -108,36 +99,72 @@
         return result;
     };
 
-    const statusFor = (item) => {
-        if (item.status === 'dismissed') return { key: 'dismissed', label: 'Dismissed' };
-        if (!item.is_active) return { key: 'taken-down', label: 'Taken down' };
-        if (item.status === 'answered') return { key: 'live', label: 'Live' };
-        if (item.status === 'pending') return { key: 'pending', label: 'Pending' };
-        return {
-            key: String(item.status).replace(/_/g, '-'),
-            label: String(item.status).replace(/_/g, ' '),
-        };
+    const kindFor = (item) => {
+        if (item.status === 'dismissed') return 'taken_down';
+        if (!item.is_active) return 'taken_down';
+        if (item.status === 'answered') return 'answered';
+        return 'pending';
+    };
+
+    const unresolvedFlags = (item) => (item.flags || []).filter((flag) => !flag.resolved);
+
+    const reportNode = (label) => {
+        const span = element('span', 'qa-desk-report');
+        span.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18m0-13.5h11.25l-1.5 3 1.5 3H3"/></svg>';
+        span.append(document.createTextNode(label));
+        return span;
+    };
+
+    const buildMeta = (item, kind) => {
+        const meta = element('p', 'qa-desk-meta');
+        const unresolved = unresolvedFlags(item);
+        const reviewDue = item.review_by && item.review_by < todayString;
+
+        if (unresolved.length) {
+            const count = unresolved.length;
+            meta.append(reportNode(`${count} ${count === 1 ? 'report' : 'reports'}`));
+            meta.append(document.createTextNode(' · '));
+        } else if (kind === 'answered' && reviewDue) {
+            meta.append(reportNode('Review due'));
+            meta.append(document.createTextNode(' · '));
+        }
+
+        const asks = `${item.asked_count} ${Number(item.asked_count) === 1 ? 'ask' : 'asks'}`;
+        const editor = item.updated_by_name || item.answered_by_name;
+        const by = editor ? ` by ${editor}` : '';
+        let parts;
+
+        if (kind === 'pending') {
+            parts = [asks, `First asked ${formatDate(item.created_at)}`];
+        } else if (kind === 'answered') {
+            parts = unresolved.length || reviewDue
+                ? [`Updated ${formatDate(item.updated_at)}${by}`, 'Used by Kaya']
+                : [asks, `Updated ${formatDate(item.updated_at)}${by}`, 'Used by Kaya'];
+        } else {
+            const label = item.status === 'dismissed' ? 'Dismissed' : 'Taken down';
+            parts = [`${label} ${formatDate(item.updated_at)}${by}`, asks];
+        }
+
+        meta.append(document.createTextNode(parts.join(' · ')));
+        return meta;
     };
 
     const toggleDetail = (row) => {
-        const existing = row.nextElementSibling;
-        if (existing && existing.classList.contains('ad-detail-row')) {
+        const existing = row.querySelector(':scope > .qa-desk-detail');
+        if (existing) {
             existing.remove();
             return null;
         }
-        const detail = element('tr', 'ad-detail-row');
-        const cell = element('td');
-        cell.colSpan = 5;
-        detail.append(cell);
-        row.after(detail);
-        return cell;
+        const detail = element('div', 'qa-desk-detail');
+        row.append(detail);
+        return detail;
     };
 
     const openEditor = (item, action, row) => {
         const host = toggleDetail(row);
         if (!host) return;
 
-        const form = element('form', 'ad-form ad-inline-form');
+        const form = element('form', 'qa-desk-form qa-desk-inline-form');
         const answerLabel = element('label', '', action === 'answer'
             ? 'Answer'
             : action === 'restore' ? 'Edit answer to republish' : 'Edit answer');
@@ -147,7 +174,7 @@
         answer.rows = 4;
         answer.required = true;
         answer.value = action === 'answer' ? '' : item.answer || '';
-        const counter = element('span', 'ad-counter', `${answer.value.length} / 1500`);
+        const counter = element('span', 'qa-desk-counter', `${answer.value.length} / 1500`);
         answer.addEventListener('input', () => {
             counter.textContent = `${answer.value.length} / 1500`;
         });
@@ -168,18 +195,18 @@
         reviewBy.value = item.review_by || '';
         reviewLabel.append(reviewBy);
 
-        const formRow = element('div', 'ad-form-row');
+        const formRow = element('div', 'qa-desk-form-row');
         formRow.append(keywordLabel, reviewLabel);
 
-        const actions = element('div', 'ad-form-actions');
-        const save = element('button', 'ad-btn ad-btn--primary', action === 'answer'
+        const actions = element('div', 'qa-desk-form-actions');
+        const save = element('button', 'qa-desk-btn qa-desk-btn--primary', action === 'answer'
             ? 'Save answer'
             : action === 'restore' ? 'Save & republish' : 'Save changes');
         save.type = 'submit';
         save.title = action === 'answer'
             ? 'Save this answer so Kaya can use it'
             : action === 'restore' ? 'Save this edit and make the answer live again' : 'Save changes to this answer';
-        const cancel = createButton('Cancel', 'ad-btn ad-btn--ghost', () => host.closest('tr').remove());
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost', () => host.remove());
         actions.append(save, cancel);
 
         form.append(answerLabel, formRow, actions);
@@ -211,7 +238,7 @@
         const host = toggleDetail(row);
         if (!host) return;
 
-        const box = element('div', 'ad-takedown');
+        const box = element('div', 'qa-desk-takedown');
         box.append(element('p', '', 'Kaya will stop using this answer.'));
 
         const choice = element('label');
@@ -220,8 +247,8 @@
         choice.append(checkbox, element('span', '', 'Also send the question back to the pending queue.'));
         box.append(choice);
 
-        const actions = element('div', 'ad-takedown-actions');
-        const confirm = createButton('Take down', 'ad-btn ad-btn--danger', async () => {
+        const actions = element('div', 'qa-desk-takedown-actions');
+        const confirm = createButton('Take down', 'qa-desk-btn qa-desk-btn--danger', async () => {
             confirm.disabled = true;
             try {
                 if (checkbox.checked) {
@@ -237,8 +264,8 @@
                 confirm.disabled = false;
             }
         }, 'Confirm taking this answer down');
-        const cancel = createButton('Cancel', 'ad-btn ad-btn--ghost',
-            () => host.closest('tr').remove(), 'Keep this answer live');
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost',
+            () => host.remove(), 'Keep this answer live');
         actions.append(confirm, cancel);
         box.append(actions);
 
@@ -250,15 +277,15 @@
         const host = toggleDetail(row);
         if (!host) return;
 
-        const unresolved = (item.flags || []).filter((flag) => !flag.resolved);
-        const section = element('section', 'ad-flags');
+        const unresolved = unresolvedFlags(item);
+        const section = element('section', 'qa-desk-flags');
         section.append(element('h3', '', 'Resident feedback'));
 
         unresolved.forEach((flag) => {
-            const flagRow = element('div', 'ad-flag');
+            const flagRow = element('div', 'qa-desk-flag');
             flagRow.append(element('p', '',
                 `${flag.reason || 'No comment'} — ${flag.user_name || 'Resident'} · ${formatDate(flag.created_at, true)}`));
-            const resolve = createButton('Resolve flag', 'ad-btn ad-btn--ghost ad-btn--sm', async () => {
+            const resolve = createButton('Resolve flag', 'qa-desk-btn qa-desk-btn--ghost qa-desk-btn--sm', async () => {
                 resolve.disabled = true;
                 try {
                     await request('resolve_flag', {
@@ -279,82 +306,81 @@
         host.append(section);
     };
 
-    const renderRow = (item) => {
-        const row = element('tr', 'ad-row');
-        row.dataset.id = String(item.id);
+    const buildActions = (item, kind, row) => {
+        const actions = element('div', 'qa-desk-actions');
+        const unresolved = unresolvedFlags(item);
 
-        const questionCell = element('td', 'ad-col-question');
-        const question = element('div', 'ad-question');
-        question.append(element('span', 'ad-question-text', item.question || '(No question text)'));
-        question.append(item.answer
-            ? element('span', 'ad-question-answer', item.answer)
-            : element('span', 'ad-question-answer ad-question-answer--empty', 'No approved answer yet.'));
-        const meta = [
-            `${item.asked_count} ${item.asked_count === 1 ? 'resident ask' : 'resident asks'}`,
-            `First asked ${formatDate(item.created_at)}`,
-        ];
-        if (item.keywords) meta.push(`Keywords: ${item.keywords}`);
-        question.append(element('span', 'ad-question-meta', meta.join(' · ')));
-        questionCell.append(question);
-
-        const status = statusFor(item);
-        const unresolvedCount = (item.flags || []).filter((flag) => !flag.resolved).length;
-        const statusCell = element('td', 'ad-col-status');
-        statusCell.append(element('span', `ad-chip ad-chip--${status.key}`, status.label));
-        const tags = element('div', 'ad-tags');
-        if (item.is_active && item.status === 'answered') {
-            tags.append(element('span', 'ad-tag ad-tag--live', 'Used by Kaya'));
+        if (unresolved.length) {
+            actions.append(createButton(`Feedback (${unresolved.length})`, 'qa-desk-btn qa-desk-btn--ghost',
+                () => openFeedback(item, row), 'View resident feedback'));
         }
-        if (item.review_by && item.review_by < todayString) {
-            tags.append(element('span', 'ad-tag ad-tag--review', 'Needs review'));
-        }
-        if (unresolvedCount) {
-            tags.append(element('span', 'ad-tag ad-tag--flag',
-                `${unresolvedCount} ${unresolvedCount === 1 ? 'report' : 'reports'}`));
-        }
-        if (tags.childElementCount) statusCell.append(tags);
 
-        const asksCell = element('td', 'ad-col-asks');
-        asksCell.append(element('span', 'ad-asks', String(item.asked_count)));
-        asksCell.append(element('span', 'ad-asks-label', item.asked_count === 1 ? 'ask' : 'asks'));
-
-        const updatedCell = element('td', 'ad-col-updated');
-        updatedCell.append(element('time', 'ad-updated-date', formatDate(item.updated_at)));
-        const editor = item.updated_by_name || item.answered_by_name;
-        if (editor) updatedCell.append(element('span', 'ad-updated-by', editor));
-
-        const actionCell = element('td', 'ad-col-actions');
-        const actions = element('div', 'ad-actions');
         if (item.status === 'dismissed') {
-            actions.append(createButton('Reopen', 'ad-btn ad-btn--ghost',
+            actions.append(createButton('Reopen', 'qa-desk-btn qa-desk-btn--ghost',
                 () => updateAction(item.id, 'reopen', 'Question reopened in the pending queue.'),
                 'Move this question back to Pending'));
-        } else if (item.status === 'pending' && item.is_active) {
-            actions.append(createButton('Answer', 'ad-btn ad-btn--primary',
-                () => openEditor(item, 'answer', row), 'Write an answer for Kaya to use'));
-            actions.append(createButton('Dismiss', 'ad-btn ad-btn--ghost',
+        } else if (kind === 'pending') {
+            actions.append(createButton('Dismiss', 'qa-desk-btn qa-desk-btn--ghost',
                 () => updateAction(item.id, 'dismiss', 'Question dismissed.'),
                 'Dismiss this question without answering'));
-        } else if (item.status === 'answered' && item.is_active) {
-            actions.append(createButton('Edit', 'ad-btn ad-btn--ghost',
+            actions.append(createButton('Answer', 'qa-desk-btn qa-desk-btn--primary',
+                () => openEditor(item, 'answer', row), 'Write an answer for Kaya to use'));
+        } else if (kind === 'answered') {
+            actions.append(createButton('Edit', 'qa-desk-btn qa-desk-btn--ghost',
                 () => openEditor(item, 'edit_answer', row), 'Edit the answer Kaya is using'));
-            actions.append(createButton('Take down', 'ad-btn ad-btn--danger',
+            actions.append(createButton('Take down', 'qa-desk-btn qa-desk-btn--danger',
                 () => openTakeDown(item, row), 'Stop Kaya from using this answer'));
-        } else if (item.status === 'answered') {
-            actions.append(createButton('Edit & republish', 'ad-btn ad-btn--primary',
+        } else {
+            actions.append(createButton('Edit & republish', 'qa-desk-btn qa-desk-btn--primary',
                 () => openEditor(item, 'restore', row), 'Edit this answer and make it live again'));
-            actions.append(createButton('Send back to pending', 'ad-btn ad-btn--ghost',
+            actions.append(createButton('Send back to pending', 'qa-desk-btn qa-desk-btn--ghost',
                 () => updateAction(item.id, 'return_pending', 'Question returned to pending.'),
                 'Return this question to the pending queue'));
         }
-        if (unresolvedCount) {
-            actions.append(createButton(`Feedback (${unresolvedCount})`, 'ad-btn ad-btn--ghost',
-                () => openFeedback(item, row), 'View resident feedback'));
-        }
-        actionCell.append(actions);
 
-        row.append(questionCell, statusCell, asksCell, updatedCell, actionCell);
+        return actions;
+    };
+
+    const renderRow = (item) => {
+        const row = element('article', 'qa-desk-row');
+        row.dataset.id = String(item.id);
+
+        const kind = kindFor(item);
+        const content = element('div', 'qa-desk-row-content');
+        content.append(element('h2', 'qa-desk-question-text', item.question || '(No question text)'));
+        content.append(item.answer
+            ? element('p', 'qa-desk-answer', item.answer)
+            : element('p', 'qa-desk-answer qa-desk-answer--empty', 'No approved answer yet'));
+        content.append(buildMeta(item, kind));
+
+        const body = element('div', 'qa-desk-row-body');
+        body.append(content, buildActions(item, kind, row));
+        row.append(body);
         return row;
+    };
+
+    const renderSkeleton = () => {
+        const fragment = document.createDocumentFragment();
+        for (let index = 0; index < 3; index += 1) {
+            const row = element('div', 'qa-desk-row qa-desk-row--skeleton');
+            row.setAttribute('aria-hidden', 'true');
+            const content = element('div', 'qa-desk-row-content');
+            content.append(
+                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--question'),
+                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--answer'),
+                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--meta')
+            );
+            const actions = element('div', 'qa-desk-actions');
+            actions.append(
+                element('span', 'qa-desk-skeleton-btn'),
+                element('span', 'qa-desk-skeleton-btn qa-desk-skeleton-btn--primary')
+            );
+            const body = element('div', 'qa-desk-row-body');
+            body.append(content, actions);
+            row.append(body);
+            fragment.append(row);
+        }
+        return fragment;
     };
 
     const updateAction = async (id, action, successMessage) => {
@@ -402,10 +428,10 @@
 
         entries.forEach((entry) => {
             if (entry === '…') {
-                pagesBox.append(element('span', 'ad-page-ellipsis', '…'));
+                pagesBox.append(element('span', 'qa-desk-page-ellipsis', '…'));
                 return;
             }
-            const button = element('button', 'ad-page-num', String(entry));
+            const button = element('button', 'qa-desk-page-num', String(entry));
             button.type = 'button';
             if (entry === page) {
                 button.classList.add('is-current');
@@ -420,38 +446,33 @@
         });
     };
 
-    const setPanel = (data) => {
-        panelTitle.textContent = titles[activeFilter] || 'Questions';
-        const total = Number(data.total || 0);
-        const page = Number(data.page || 1);
-        if (total === 0) {
-            panelCount.textContent = 'No questions';
-            return;
-        }
-        const from = (page - 1) * PER_PAGE + 1;
-        const to = Math.min(page * PER_PAGE, total);
-        panelCount.textContent = `Showing ${from}–${to} of ${total} ${total === 1 ? 'question' : 'questions'}`;
-    };
-
     const showEmpty = (message) => {
-        tableWrap.hidden = true;
+        list.hidden = true;
+        list.replaceChildren();
         emptyBox.hidden = false;
         emptyText.textContent = message;
         pagination.hidden = true;
+    };
+
+    const applyFilter = (filter) => {
+        activeFilter = filter;
+        root.dataset.filter = filter;
+        currentPage = 1;
+        tabs.forEach((button) => {
+            const selected = button.dataset.filter === filter;
+            button.classList.toggle('is-selected', selected);
+            button.setAttribute('aria-selected', selected ? 'true' : 'false');
+            button.tabIndex = selected ? 0 : -1;
+        });
     };
 
     async function loadItems() {
         const seq = ++requestId;
         if (panel) panel.setAttribute('aria-busy', 'true');
 
-        const loadingRow = element('tr');
-        const loadingCell = element('td');
-        loadingCell.colSpan = 5;
-        loadingCell.append(element('p', 'ad-message', 'Loading questions…'));
-        loadingRow.append(loadingCell);
-        list.replaceChildren(loadingRow);
-        tableWrap.hidden = false;
         emptyBox.hidden = true;
+        list.hidden = false;
+        list.replaceChildren(renderSkeleton());
 
         const params = new URLSearchParams({
             action: 'list',
@@ -475,25 +496,22 @@
             currentPage = Number(data.page || 1);
             totalPages = Math.max(1, Number(data.total_pages || 1));
             updateCounts(data.counts || {});
-            setPanel(data);
 
             const items = Array.isArray(data.items) ? data.items : [];
             if (!items.length) {
-                list.replaceChildren();
                 showEmpty(searchTerm
                     ? `No questions match “${searchTerm}”. Try a different search.`
                     : (emptyCopy[activeFilter] || 'No questions in this view.'));
                 return;
             }
 
-            tableWrap.hidden = false;
+            list.hidden = false;
             emptyBox.hidden = true;
             list.replaceChildren();
             items.forEach((item) => list.append(renderRow(item)));
             renderPagination(currentPage, Number(data.total || 0));
         } catch (error) {
             if (seq !== requestId) return;
-            list.replaceChildren();
             showEmpty(error.message);
         } finally {
             if (seq === requestId && panel) panel.removeAttribute('aria-busy');
@@ -501,14 +519,7 @@
     }
 
     const selectTab = (tab, focus = false) => {
-        activeFilter = tab.dataset.filter;
-        currentPage = 1;
-        tabs.forEach((button) => {
-            const selected = button === tab;
-            button.classList.toggle('is-selected', selected);
-            button.setAttribute('aria-selected', selected ? 'true' : 'false');
-            button.tabIndex = selected ? 0 : -1;
-        });
+        applyFilter(tab.dataset.filter);
         if (focus) tab.focus();
         loadItems();
     };
@@ -562,7 +573,7 @@
     const manualAnswer = manualForm.querySelector('[name="answer"]');
     let manualCounter = null;
     if (manualAnswer) {
-        manualCounter = element('span', 'ad-counter', `${manualAnswer.value.length} / 1500`);
+        manualCounter = element('span', 'qa-desk-counter', `${manualAnswer.value.length} / 1500`);
         manualAnswer.after(manualCounter);
         manualAnswer.addEventListener('input', () => {
             manualCounter.textContent = `${manualAnswer.value.length} / 1500`;
@@ -594,16 +605,9 @@
             if (manualCounter) manualCounter.textContent = '0 / 1500';
             manualForm.hidden = true;
             notify('Manual FAQ added.');
-            activeFilter = 'answered';
-            currentPage = 1;
             searchTerm = '';
             if (searchInput) searchInput.value = '';
-            tabs.forEach((button) => {
-                const selected = button.dataset.filter === activeFilter;
-                button.classList.toggle('is-selected', selected);
-                button.setAttribute('aria-selected', selected ? 'true' : 'false');
-                button.tabIndex = selected ? 0 : -1;
-            });
+            applyFilter('answered');
             await loadItems();
         } catch (error) {
             notify(error.message, true);
@@ -612,5 +616,6 @@
         }
     });
 
+    applyFilter(activeFilter);
     loadItems();
 })();

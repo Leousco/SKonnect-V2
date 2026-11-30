@@ -124,9 +124,9 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     $params = [];
     if ($search !== '') {
         $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-        $conditions[] = "(q.question ILIKE :search ESCAPE '\\'
-            OR q.answer ILIKE :search ESCAPE '\\'
-            OR q.keywords ILIKE :search ESCAPE '\\')";
+        $conditions[] = "(q.question ILIKE :search
+            OR q.answer ILIKE :search
+            OR q.keywords ILIKE :search)";
         $params[':search'] = '%' . $escaped . '%';
     }
     $where = implode(' AND ', $conditions);

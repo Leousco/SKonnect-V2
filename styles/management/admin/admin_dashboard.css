@@ -1072,7 +1072,6 @@
     padding: 14px 16px;
     border-radius: 8px;
     background: var(--admin-surface-alt);
-    border: 1px solid var(--admin-border);
 }
 
 .admin-module-skeleton .admin-skeleton-module-line {

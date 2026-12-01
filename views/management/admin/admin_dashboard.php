@@ -223,7 +223,7 @@ $feedCategoryLabels = [
                     <a href="admin_threads.php" class="btn-admin-sm">View All &rsaquo;</a>
                 </div>
                 <div class="dashboard-module-list" data-module="threads">
-                    <?php for ($i = 0; $i < 5; $i++): ?>
+                    <?php for ($i = 0; $i < 3; $i++): ?>
                         <span class="admin-dashboard-skeleton admin-module-skeleton" aria-hidden="true">
                             <span class="admin-skeleton-block admin-skeleton-module-line"></span>
                             <span class="admin-skeleton-block admin-skeleton-module-line admin-skeleton-module-line--short"></span>
@@ -238,7 +238,7 @@ $feedCategoryLabels = [
                     <a href="admin_reports.php" class="btn-admin-sm">Review Reports &rsaquo;</a>
                 </div>
                 <div class="dashboard-module-list" data-module="reports">
-                    <?php for ($i = 0; $i < 5; $i++): ?>
+                    <?php for ($i = 0; $i < 3; $i++): ?>
                         <span class="admin-dashboard-skeleton admin-module-skeleton" aria-hidden="true">
                             <span class="admin-skeleton-block admin-skeleton-module-line"></span>
                             <span class="admin-skeleton-block admin-skeleton-module-line admin-skeleton-module-line--short"></span>

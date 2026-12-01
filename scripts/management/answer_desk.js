@@ -495,7 +495,6 @@
 
     const applyFilter = (filter) => {
         activeFilter = filter;
-        root.dataset.filter = filter;
         currentPage = 1;
         tabs.forEach((button) => {
             const selected = button.dataset.filter === filter;
@@ -509,6 +508,9 @@
     const itemsSignature = (data) => JSON.stringify(Array.isArray(data.items) ? data.items : []);
 
     const renderList = (data) => {
+        // Switch the accent theme only when the new rows are painted, so the
+        // outgoing list keeps its color while the tab/loading transition runs.
+        root.dataset.filter = activeFilter;
         currentPage = Number(data.page || 1);
         totalPages = Math.max(1, Number(data.total_pages || 1));
         updateCounts(data.counts || {});

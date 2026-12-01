@@ -15,6 +15,8 @@
   const grid = document.getElementById("svc-grid");
   const noResults = document.getElementById("svc-no-results");
   const countLabel = document.getElementById("svc-count");
+  const listTable = document.getElementById("svc-list-table");
+  const viewButtons = Array.from(document.querySelectorAll(".svc-view-button"));
 
   const searchInput = document.getElementById("svc-search");
   const selCategory = document.getElementById("svc-category");
@@ -206,16 +208,23 @@
 
     let visible = 0;
 
-    getCards().forEach((card) => {
-      const name = card.dataset.name || "";
+    const matches = (el) => {
+      const name = el.dataset.name || "";
       const matchQ = !q || name.includes(q);
-      const matchCat = category === "all" || card.dataset.category === category;
-      const matchTyp = type === "all" || card.dataset.type === type;
-      const matchSt = status === "all" || card.dataset.status === status;
+      const matchCat = category === "all" || el.dataset.category === category;
+      const matchTyp = type === "all" || el.dataset.type === type;
+      const matchSt = status === "all" || el.dataset.status === status;
+      return matchQ && matchCat && matchTyp && matchSt;
+    };
 
-      const show = matchQ && matchCat && matchTyp && matchSt;
+    getCards().forEach((card) => {
+      const show = matches(card);
       card.style.display = show ? "" : "none";
       if (show) visible++;
+    });
+
+    grid.querySelectorAll(".svc-list-row").forEach((row) => {
+      row.style.display = matches(row) ? "" : "none";
     });
 
     countLabel.textContent = `Showing ${visible} service${
@@ -228,6 +237,33 @@
   selCategory.addEventListener("change", applyFilters);
   selType.addEventListener("change", applyFilters);
   selStatus.addEventListener("change", applyFilters);
+
+  const VIEW_STORAGE_KEY = "skonnect.manageServicesView";
+
+  function setServiceView(view) {
+    const isList = view === "list";
+    if (listTable) listTable.classList.toggle("is-list-view", isList);
+    grid.dataset.view = isList ? "list" : "cards";
+    viewButtons.forEach((button) => {
+      button.setAttribute(
+        "aria-pressed",
+        button.dataset.view === view ? "true" : "false"
+      );
+    });
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, isList ? "list" : "cards");
+    } catch (e) {}
+  }
+
+  viewButtons.forEach((button) => {
+    button.addEventListener("click", () => setServiceView(button.dataset.view));
+  });
+
+  let savedServiceView = "cards";
+  try {
+    if (localStorage.getItem(VIEW_STORAGE_KEY) === "list") savedServiceView = "list";
+  } catch (e) {}
+  setServiceView(savedServiceView);
 
   
 
@@ -777,8 +813,11 @@
       if (isEdit) {
         const card = grid.querySelector(`.svc-card[data-id="${svc.id}"]`);
         if (card) card.replaceWith(buildCard(svc));
+        const row = grid.querySelector(`.svc-list-row[data-id="${svc.id}"]`);
+        if (row) row.replaceWith(buildRow(svc));
         showToast("Service updated", svc.name, "success");
       } else {
+        grid.prepend(buildRow(svc));
         grid.prepend(buildCard(svc));
         showToast("Service added", svc.name, "success");
       }
@@ -799,15 +838,18 @@
 
 
   grid.addEventListener("click", (e) => {
-    const toggleBtn = e.target.closest(".svc-toggle-btn");
+    const toggleBtn = e.target.closest(".svc-toggle-btn, .svc-row-toggle");
     if (!toggleBtn) return;
 
     const card = toggleBtn.closest(".svc-card");
+    const row = toggleBtn.closest(".svc-list-row");
     const id = toggleBtn.dataset.id;
     const status = toggleBtn.dataset.status;
     const newStatus = status === "active" ? "inactive" : "active";
     const name =
-      card.querySelector(".svc-card-title")?.textContent || "Service";
+      card?.querySelector(".svc-card-title")?.textContent ||
+      row?.querySelector(".svc-list-title")?.textContent ||
+      "Service";
 
     const actionLabel = newStatus === "active" ? "Activate" : "Deactivate";
     openConfirm(
@@ -838,21 +880,7 @@
           return false;
         }
 
-        card.dataset.status = newStatus;
-        const badge = card.querySelector(".svc-status-badge");
-        if (badge && !badge.classList.contains("svc-badge-full")) {
-          badge.className = `svc-status-badge svc-badge-${newStatus}`;
-          badge.innerHTML =
-            newStatus === "active"
-              ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span class="svc-status-dot"></span>Active`
-              : `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636"/></svg><span class="svc-status-dot"></span>Inactive`;
-        }
-
-        toggleBtn.dataset.status = newStatus;
-        toggleBtn.className = `svc-toggle-btn svc-toggle-${newStatus}`;
-        toggleBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1 0 12.728 0M12 3v9"/></svg> ${
-          newStatus === "active" ? "Deactivate" : "Activate"
-        }`;
+        updateServiceStatusUI(id, newStatus);
 
         applyFilters();
         showToast(
@@ -871,14 +899,12 @@
 
 
   let pendingDeleteId = null;
-  let pendingDeleteCard = null;
 
   grid.addEventListener("click", (e) => {
     const deleteBtn = e.target.closest(".svc-delete-btn");
     if (!deleteBtn) return;
 
     pendingDeleteId = deleteBtn.dataset.id;
-    pendingDeleteCard = deleteBtn.closest(".svc-card");
     const name = deleteBtn.dataset.name || "this service";
 
     openConfirm(
@@ -886,14 +912,18 @@
       `Are you sure you want to delete "${name}"? This action cannot be undone.`,
       "Remove",
       async () => {
-        if (!pendingDeleteCard) return true;
-        const cardName =
-          pendingDeleteCard.querySelector(".svc-card-title")?.textContent ||
+        if (!pendingDeleteId) return true;
+        const id = pendingDeleteId;
+        const card = grid.querySelector(`.svc-card[data-id="${id}"]`);
+        const row = grid.querySelector(`.svc-list-row[data-id="${id}"]`);
+        const targetName =
+          card?.querySelector(".svc-card-title")?.textContent ||
+          row?.querySelector(".svc-list-title")?.textContent ||
           "Service";
 
         const fd = new FormData();
         fd.append("action", "delete");
-        fd.append("id", pendingDeleteId);
+        fd.append("id", id);
         try {
           const response = await fetch("../../../backend/routes/services.php", {
             method: "POST",
@@ -909,14 +939,18 @@
           return false;
         }
 
-        pendingDeleteCard.style.transition = "opacity 0.3s, transform 0.3s";
-        pendingDeleteCard.style.opacity = "0";
-        pendingDeleteCard.style.transform = "scale(0.95)";
+        [card, row].forEach((el) => {
+          if (!el) return;
+          el.style.transition = "opacity 0.3s, transform 0.3s";
+          el.style.opacity = "0";
+          el.style.transform = "scale(0.95)";
+        });
         setTimeout(() => {
-          pendingDeleteCard.remove();
+          card?.remove();
+          row?.remove();
           applyFilters();
         }, 300);
-        showToast("Service removed", cardName, "warning");
+        showToast("Service removed", targetName, "warning");
         return true;
       }
     );
@@ -941,7 +975,6 @@
   function closeConfirm() {
     confirmOverlay.style.display = "none";
     pendingDeleteId = null;
-    pendingDeleteCard = null;
     confirmAction = null;
   }
 
@@ -1174,6 +1207,124 @@
   
 
 
+
+  function rowStatusHtml(d) {
+    const hasCapacity =
+      d.max_capacity !== null && d.max_capacity !== undefined && d.max_capacity !== "";
+
+    if (d.status !== "active") {
+      return `<span class="svc-row-pill svc-row-pill--inactive"><span class="svc-status-dot"></span>Inactive</span>`;
+    }
+
+    if (hasCapacity) {
+      const max = Number(d.max_capacity) || 0;
+      const current = Number(d.current_count || 0);
+      const pct = max > 0 ? Math.min(100, Math.round((current / max) * 100)) : 0;
+      const left = Math.max(0, max - current);
+      const full = max > 0 && current >= max;
+      return `<div class="svc-row-capacity">
+        <div class="svc-row-capacity-top">
+          <span class="svc-row-capacity-count${full ? " is-full" : ""}">${current} / ${max}</span>
+          <span class="svc-row-capacity-left">${left} slots left</span>
+        </div>
+        <div class="svc-row-capacity-bar"><div class="svc-row-capacity-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    }
+
+    return `<span class="svc-row-pill svc-row-pill--active"><span class="svc-status-dot"></span>Active</span>`;
+  }
+
+  function buildRow(d) {
+    const icon = categoryIcons[d.category] || categoryIcons.other;
+    const catLabel = categoryLabels[d.category] || d.category;
+    const hasCapacity =
+      d.max_capacity !== null && d.max_capacity !== undefined && d.max_capacity !== "";
+    const row = document.createElement("div");
+
+    row.className = "svc-list-row";
+    row.dataset.id = d.id;
+    row.dataset.category = d.category;
+    row.dataset.type = d.service_type;
+    row.dataset.status = d.status;
+    row.dataset.name = String(d.name).toLowerCase();
+    row.dataset.maxCapacity = hasCapacity ? d.max_capacity : "";
+    row.dataset.currentCount = Number(d.current_count || 0);
+
+    row.innerHTML = `
+      <div class="svc-list-cell svc-list-service">
+        <span class="svc-list-icon svc-icon-${escHtml(d.category)}">${icon}</span>
+        <span class="svc-list-title" title="${escHtml(d.name)}">${escHtml(d.name)}</span>
+      </div>
+      <div class="svc-list-cell">
+        <span class="svc-cat-tag svc-cat-${escHtml(d.category)}">${escHtml(catLabel)}</span>
+      </div>
+      <div class="svc-list-cell svc-list-eligibility" title="${escHtml(d.eligibility || "")}">${
+        d.eligibility ? escHtml(d.eligibility) : "—"
+      }</div>
+      <div class="svc-list-cell svc-list-status">${rowStatusHtml(d)}</div>
+      <div class="svc-list-cell svc-list-actions">
+        <button type="button" class="svc-row-toggle ${
+          d.status === "active" ? "svc-row-toggle--deactivate" : "svc-row-toggle--activate"
+        }" data-id="${d.id}" data-status="${d.status}">${
+          d.status === "active" ? "Deactivate" : "Activate"
+        }</button>
+        <button type="button" class="svc-row-icon-btn svc-view-btn" data-service='${escAttr(
+          JSON.stringify(d)
+        )}' aria-label="View service" title="View service details">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+        </button>
+        <button type="button" class="svc-row-icon-btn svc-row-icon-btn--danger svc-delete-btn" data-id="${
+          d.id
+        }" data-name="${escAttr(d.name)}" aria-label="Remove service" title="Delete service">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+        </button>
+      </div>`;
+
+    return row;
+  }
+
+  function updateServiceStatusUI(id, newStatus) {
+    const card = grid.querySelector(`.svc-card[data-id="${id}"]`);
+    if (card) {
+      card.dataset.status = newStatus;
+      const badge = card.querySelector(".svc-status-badge");
+      if (badge && !badge.classList.contains("svc-badge-full")) {
+        badge.className = `svc-status-badge svc-badge-${newStatus}`;
+        badge.innerHTML =
+          newStatus === "active"
+            ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span class="svc-status-dot"></span>Active`
+            : `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636"/></svg><span class="svc-status-dot"></span>Inactive`;
+      }
+      const cardToggle = card.querySelector(".svc-toggle-btn");
+      if (cardToggle) {
+        cardToggle.dataset.status = newStatus;
+        cardToggle.className = `svc-toggle-btn svc-toggle-${newStatus}`;
+        cardToggle.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1 0 12.728 0M12 3v9"/></svg> ${
+          newStatus === "active" ? "Deactivate" : "Activate"
+        }`;
+      }
+    }
+
+    const row = grid.querySelector(`.svc-list-row[data-id="${id}"]`);
+    if (row) {
+      row.dataset.status = newStatus;
+      const statusCell = row.querySelector(".svc-list-status");
+      if (statusCell) {
+        statusCell.innerHTML = rowStatusHtml({
+          status: newStatus,
+          max_capacity: row.dataset.maxCapacity,
+          current_count: row.dataset.currentCount,
+        });
+      }
+      const rowToggle = row.querySelector(".svc-row-toggle");
+      if (rowToggle) {
+        rowToggle.dataset.status = newStatus;
+        rowToggle.textContent = newStatus === "active" ? "Deactivate" : "Activate";
+        rowToggle.classList.toggle("svc-row-toggle--deactivate", newStatus === "active");
+        rowToggle.classList.toggle("svc-row-toggle--activate", newStatus !== "active");
+      }
+    }
+  }
 
   function escHtml(str) {
     return String(str)
@@ -1416,8 +1567,41 @@
     }
   });
 
-    grid.addEventListener("click", (e) => {
+  grid.addEventListener("click", (e) => {
     const viewBtn = e.target.closest(".svc-view-btn");
+    if (viewBtn) {
+      try {
+        const data = JSON.parse(viewBtn.dataset.service);
+        openViewModal(data);
+      } catch {
+        showToast("Error", "Could not load service data.", "danger");
+      }
+    }
+  });
+
+  // Clicking anywhere on a list row (outside its action buttons) opens the view modal
+  grid.addEventListener("click", (e) => {
+    const row = e.target.closest(".svc-list-row");
+    if (!row) return;
+    if (e.target.closest("button")) return; // let toggle/delete/view buttons handle themselves
+    const viewBtn = row.querySelector(".svc-view-btn");
+    if (viewBtn) {
+      try {
+        const data = JSON.parse(viewBtn.dataset.service);
+        openViewModal(data);
+      } catch {
+        showToast("Error", "Could not load service data.", "danger");
+      }
+    }
+  });
+
+  // Keyboard: Enter/Space on a focused list row also opens the modal
+  grid.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest(".svc-list-row");
+    if (!row || e.target !== row) return;
+    e.preventDefault();
+    const viewBtn = row.querySelector(".svc-view-btn");
     if (viewBtn) {
       try {
         const data = JSON.parse(viewBtn.dataset.service);

@@ -8,6 +8,12 @@
     background: #f3f6f8;
 }
 
+/* ── Admin theme override: swap cyan primary → admin purple ── */
+.admin-content .answer-desk {
+    --qa-primary:       #5b21b6;
+    --qa-primary-hover: #4c1d95;
+}
+
 .answer-desk {
     --qa-primary: #1f6f8b;
     --qa-primary-hover: #195c74;

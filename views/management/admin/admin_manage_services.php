@@ -159,12 +159,30 @@ RoleMiddleware::requireAdmin();
         </div>
 
         
-        <div class="panel-header" style="margin-bottom: 16px;">
+        <div class="panel-header svc-panel-header" style="margin-bottom: 16px;">
             <h2 class="section-label">All Services</h2>
-            <span class="svc-count" id="svc-count">Showing <?= $totalServices ?> services</span>
+            <div class="svc-results-controls">
+                <span class="svc-count" id="svc-count">Showing <?= $totalServices ?> services</span>
+                <div class="svc-view-switch" role="group" aria-label="Service view">
+                    <button class="svc-view-button" type="button" data-view="cards" aria-label="Card view" aria-pressed="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.5h7.5v6.75h-7.5zM15 4.5h5.25v6.75H15zM3.75 15h7.5v4.5h-7.5zM15 15h5.25v4.5H15z"/></svg>
+                    </button>
+                    <button class="svc-view-button" type="button" data-view="list" aria-label="List view" aria-pressed="false">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6h12M8.25 12h12m-12 6h12M3.75 6h.008v.008H3.75V6Zm0 6h.008v.008H3.75V12Zm0 6h.008v.008H3.75V18Z"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
 
-        <div class="svc-grid" id="svc-grid">
+        <div class="svc-list-table" id="svc-list-table">
+            <div class="svc-list-header" aria-hidden="true">
+                <span>Service</span>
+                <span>Category</span>
+                <span>Eligibility</span>
+                <span>Status</span>
+                <span>Actions</span>
+            </div>
+            <div class="svc-grid" id="svc-grid" data-view="cards">
             <?php foreach ($services as $svc):
                 $meta = $categoryMeta[$svc['category']] ?? ['label' => ucfirst($svc['category']), 'icon' => ''];
                 $icon = $categoryIcons[$svc['category']] ?? $categoryIcons['other'];
@@ -328,7 +346,71 @@ RoleMiddleware::requireAdmin();
                 </div>
 
             </article>
+
+            <div class="svc-list-row"
+                data-id="<?= $svc['id'] ?>"
+                data-category="<?= htmlspecialchars($svc['category']) ?>"
+                data-type="<?= htmlspecialchars($svc['service_type']) ?>"
+                data-status="<?= $svc['status'] ?>"
+                data-name="<?= strtolower(htmlspecialchars($svc['name'])) ?>"
+                data-max-capacity="<?= $hasCapacity ? $svc['max_capacity'] : '' ?>"
+                data-current-count="<?= (int) $svc['current_count'] ?>"
+                tabindex="0"
+                role="button"
+                aria-label="View details for <?= htmlspecialchars($svc['name'], ENT_QUOTES) ?>">
+
+                <div class="svc-list-cell svc-list-service">
+                    <span class="svc-list-icon svc-icon-<?= $svc['category'] ?>"><?= $icon ?></span>
+                    <span class="svc-list-title" title="<?= htmlspecialchars($svc['name']) ?>"><?= htmlspecialchars($svc['name']) ?></span>
+                </div>
+
+                <div class="svc-list-cell">
+                    <span class="svc-cat-tag svc-cat-<?= $svc['category'] ?>"><?= htmlspecialchars($meta['label']) ?></span>
+                </div>
+
+                <div class="svc-list-cell svc-list-eligibility" title="<?= htmlspecialchars($svc['eligibility'] ?? '') ?>">
+                    <?= $svc['eligibility'] ? htmlspecialchars($svc['eligibility']) : '—' ?>
+                </div>
+
+                <div class="svc-list-cell svc-list-status">
+                    <?php if ($svc['status'] !== 'active'): ?>
+                    <span class="svc-row-pill svc-row-pill--inactive"><span class="svc-status-dot" aria-hidden="true"></span>Inactive</span>
+                    <?php elseif ($hasCapacity): ?>
+                    <div class="svc-row-capacity">
+                        <div class="svc-row-capacity-top">
+                            <span class="svc-row-capacity-count <?= $capacityFull ? 'is-full' : '' ?>"><?= (int) $svc['current_count'] ?> / <?= (int) $svc['max_capacity'] ?></span>
+                            <span class="svc-row-capacity-left"><?= max(0, (int) $svc['max_capacity'] - (int) $svc['current_count']) ?> slots left</span>
+                        </div>
+                        <div class="svc-row-capacity-bar" aria-hidden="true">
+                            <div class="svc-row-capacity-fill" style="width: <?= $capacityPct ?>%"></div>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <span class="svc-row-pill svc-row-pill--active"><span class="svc-status-dot" aria-hidden="true"></span>Active</span>
+                    <?php endif; ?>
+                </div>
+
+                <div class="svc-list-cell svc-list-actions">
+                    <button type="button" class="svc-row-toggle <?= $svc['status'] === 'active' ? 'svc-row-toggle--deactivate' : 'svc-row-toggle--activate' ?>"
+                        data-id="<?= $svc['id'] ?>"
+                        data-status="<?= $svc['status'] ?>">
+                        <?= $svc['status'] === 'active' ? 'Deactivate' : 'Activate' ?>
+                    </button>
+                    <button type="button" class="svc-row-icon-btn svc-view-btn"
+                        data-service='<?= htmlspecialchars(json_encode($svc), ENT_QUOTES) ?>'
+                        aria-label="View service" title="View service details">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                    </button>
+                    <button type="button" class="svc-row-icon-btn svc-row-icon-btn--danger svc-delete-btn"
+                        data-id="<?= $svc['id'] ?>"
+                        data-name="<?= htmlspecialchars($svc['name'], ENT_QUOTES) ?>"
+                        aria-label="Remove service" title="Delete service">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                    </button>
+                </div>
+            </div>
             <?php endforeach; ?>
+            </div>
         </div>
 
         

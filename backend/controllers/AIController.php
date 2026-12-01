@@ -299,8 +299,8 @@ class AIController
     private function unrelatedReply(string $responseLanguage): string
     {
         return $responseLanguage === "Tagalog"
-            ? "Pasensya na, makakatulong ako sa mga tanong tungkol sa SKonnect at sa inyong lokal na komunidad o barangay."
-            : "Sorry, I can help with questions about SKonnect and your local SK or barangay community.";
+            ? "Pasensya na, hindi ko masasagot ang tanong na iyon. Makakatulong lang ako sa mga tanong tungkol sa SKonnect at sa inyong lokal na SK o barangay."
+            : "Sorry, I can't help with that question. I can only answer questions about SKonnect and your local SK or barangay community.";
     }
 
     private function forwardedNotice(string $responseLanguage, bool $officialsNotified): string

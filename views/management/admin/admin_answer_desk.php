@@ -32,11 +32,23 @@ $answerDeskAsset = static function (string $relative): string {
         include __DIR__ . '/../../../components/management/admin/admin_topbar.php';
         ?>
         <section class="answer-desk" id="answer-desk" data-endpoint="../../../backend/routes/admin_answer_desk.php" data-filter="pending">
-            <header class="qa-desk-header">
-                <div class="qa-desk-header-row">
-                    <p class="qa-desk-subtitle">Questions Kaya could not answer yet, with approved answers ready to teach it</p>
-                    <button class="qa-desk-btn qa-desk-btn--primary qa-desk-btn--lg" type="button" id="answer-desk-add-toggle">Add manual FAQ</button>
+            <header class="qa-desk-hero">
+                <div class="qa-desk-hero-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 0 1-.825-.242m9.345-8.334a2.126 2.126 0 0 0-.476-.095 48.64 48.64 0 0 0-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0 0 11.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+                    </svg>
                 </div>
+                <div class="qa-desk-hero-copy">
+                    <p class="qa-desk-eyebrow">Kaya &middot; Community Assistant</p>
+                    <h2 class="qa-desk-hero-title">Teach Kaya new answers</h2>
+                    <p class="qa-desk-hero-text">Questions Kaya could not answer yet are collected here. Write an approved answer, and Kaya will use it the next time a resident asks.</p>
+                </div>
+                <button class="qa-desk-btn qa-desk-btn--primary qa-desk-btn--lg qa-desk-hero-action" type="button" id="answer-desk-add-toggle" aria-expanded="false" aria-controls="answer-desk-manual-form">
+                    <svg class="qa-desk-btn-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Add manual FAQ
+                </button>
             </header>
 
             <form class="qa-desk-form qa-desk-manual-form" id="answer-desk-manual-form" hidden>
@@ -98,6 +110,7 @@ $answerDeskAsset = static function (string $relative): string {
         </section>
     </main>
 </div>
+<div class="ad-toast" id="answer-desk-toast" role="status" aria-live="polite"></div>
 <script src="<?= $answerDeskAsset('../../../scripts/management/answer_desk.js') ?>"></script>
 </body>
 </html>

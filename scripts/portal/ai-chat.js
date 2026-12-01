@@ -95,12 +95,29 @@
         flushList();
     };
 
+    const appendLoginLink = (container) => {
+        const link = document.createElement('a');
+        link.href = '../auth/login.php';
+        link.textContent = 'Sign in again';
+        container.append(document.createTextNode(' '), link);
+    };
+
+    const showSessionExpired = (container) => {
+        container.textContent = 'Your session has expired. Please sign in again.';
+        appendLoginLink(container);
+    };
+
     const appendMessage = ({ role, content, typing = false, faqIds = [] }) => {
         const message = document.createElement('div');
         message.className = `ai-chat-message ai-chat-message-${role}`;
         if (typing) message.classList.add('ai-chat-message-typing');
 
+        let replyHost = message;
+
         if (role === 'assistant') {
+            const row = document.createElement('div');
+            row.className = 'ai-chat-message-row';
+
             const avatar = document.createElement('span');
             avatar.className = 'ai-chat-message-avatar';
             avatar.setAttribute('aria-hidden', 'true');
@@ -108,14 +125,20 @@
             image.src = '../../assets/img/kaya-icon.svg';
             image.alt = '';
             avatar.append(image);
-            message.append(avatar);
+
+            const stack = document.createElement('div');
+            stack.className = 'ai-chat-message-stack';
+
+            row.append(avatar, stack);
+            message.append(row);
+            replyHost = stack;
         }
 
         if (role === 'assistant' && !typing) {
             const formatted = document.createElement('div');
             formatted.className = 'ai-chat-content';
             appendFormattedReply(formatted, content);
-            message.append(formatted);
+            replyHost.append(formatted);
             const validFaqIds = Array.isArray(faqIds)
                 ? [...new Set(faqIds.filter((id) => Number.isInteger(id) && id > 0))]
                 : [];
@@ -123,32 +146,83 @@
                 const report = document.createElement('button');
                 report.className = 'ai-chat-report';
                 report.type = 'button';
-                report.textContent = 'Report wrong or outdated answer';
-                report.addEventListener('click', async () => {
-                    report.disabled = true;
-                    try {
-                        const response = await fetch(flagEndpoint, {
-                            method: 'POST',
-                            credentials: 'same-origin',
-                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                            body: JSON.stringify({ faq_ids: validFaqIds }),
-                        });
-                        const data = await response.json();
-                        if (!response.ok || !data.success) {
-                            throw new Error(data.message || 'Unable to send feedback.');
+                report.innerHTML = '<svg class="ai-chat-report-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 0h9.5l-1.6 4 1.6 4H5" /></svg><span>Report answer</span>';
+                report.addEventListener('click', () => {
+                    report.hidden = true;
+
+                    const reportForm = document.createElement('form');
+                    reportForm.className = 'ai-chat-report-form';
+                    const reason = document.createElement('textarea');
+                    reason.maxLength = 300;
+                    reason.rows = 2;
+                    reason.placeholder = 'What was wrong or outdated? (optional)';
+                    reason.setAttribute('aria-label', 'What was wrong or outdated? (optional)');
+                    const actions = document.createElement('div');
+                    actions.className = 'ai-chat-report-actions';
+                    const submit = document.createElement('button');
+                    submit.className = 'ai-chat-report-submit';
+                    submit.type = 'submit';
+                    submit.textContent = 'Send report';
+                    const cancel = document.createElement('button');
+                    cancel.className = 'ai-chat-report-cancel';
+                    cancel.type = 'button';
+                    cancel.textContent = 'Cancel';
+                    const errorLine = document.createElement('p');
+                    errorLine.className = 'ai-chat-report-error';
+                    errorLine.hidden = true;
+
+                    actions.append(submit, cancel);
+                    reportForm.append(reason, actions, errorLine);
+                    replyHost.append(reportForm);
+                    scrollToLatest();
+
+                    cancel.addEventListener('click', () => {
+                        reportForm.remove();
+                        report.hidden = false;
+                    });
+
+                    reportForm.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+                        submit.disabled = true;
+                        cancel.disabled = true;
+                        errorLine.hidden = true;
+                        try {
+                            const response = await fetch(flagEndpoint, {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                                body: JSON.stringify({ faq_ids: validFaqIds, reason: reason.value.trim() }),
+                            });
+                            const data = await response.json().catch(() => null);
+                            if (response.status === 401) {
+                                showSessionExpired(reportForm);
+                                return;
+                            }
+                            if (!response.ok || !data || !data.success) {
+                                errorLine.textContent = data && typeof data.message === 'string' && data.message
+                                    ? data.message
+                                    : 'Could not report. Try again.';
+                                errorLine.hidden = false;
+                                submit.disabled = false;
+                                cancel.disabled = false;
+                                return;
+                            }
+                            reportForm.textContent = 'Reported — thank you';
+                            reportForm.classList.add('is-done');
+                        } catch (error) {
+                            errorLine.textContent = 'Could not report. Try again.';
+                            errorLine.hidden = false;
+                            submit.disabled = false;
+                            cancel.disabled = false;
                         }
-                        report.textContent = 'Reported — thank you';
-                    } catch (error) {
-                        report.disabled = false;
-                        report.textContent = 'Could not report. Try again.';
-                    }
+                    });
                 });
-                message.append(report);
+                replyHost.append(report);
             }
         } else {
             const text = document.createElement('p');
             text.textContent = content;
-            message.append(text);
+            replyHost.append(text);
         }
         messagesElement.append(message);
         return message;
@@ -238,6 +312,7 @@
 
         let reply = fallbackError;
         let faqIds = [];
+        let sessionExpired = false;
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 40000);
 
@@ -250,7 +325,10 @@
                 signal: controller.signal,
             });
             const data = await response.json().catch(() => null);
-            if (data && typeof data.message === 'string' && data.message) {
+            if (response.status === 401) {
+                sessionExpired = true;
+                reply = 'Your session has expired. Please sign in again.';
+            } else if (data && typeof data.message === 'string' && data.message) {
                 reply = data.message;
                 faqIds = Array.isArray(data.faq_ids) ? data.faq_ids : [];
             }
@@ -260,8 +338,12 @@
         }
 
         typing.remove();
-        appendMessage({ role: 'assistant', content: reply, faqIds });
-        rememberTurn('assistant', reply);
+        const assistantMessage = appendMessage({ role: 'assistant', content: reply, faqIds });
+        if (sessionExpired) {
+            appendLoginLink(assistantMessage.querySelector('.ai-chat-content'));
+        } else {
+            rememberTurn('assistant', reply);
+        }
         setPending(false);
         scrollToLatest();
         input.focus();

@@ -35,7 +35,8 @@ class GeminiClient
             ]],
             'generationConfig' => [
                 'temperature' => 0.2,
-                'maxOutputTokens' => 1024,
+                'responseMimeType' => 'application/json',
+                'maxOutputTokens' => 2048,
             ],
         ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 

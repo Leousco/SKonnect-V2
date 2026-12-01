@@ -22,6 +22,7 @@
     const pagesBox = document.getElementById('answer-desk-pages');
     const prevBtn = document.getElementById('answer-desk-prev');
     const nextBtn = document.getElementById('answer-desk-next');
+    const toast = document.getElementById('answer-desk-toast');
 
     const PER_PAGE = 9;
     const emptyCopy = {
@@ -37,6 +38,7 @@
     let totalPages = 1;
     let requestId = 0;
     let searchTimer = null;
+    const listCache = new Map();
 
     const element = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -45,16 +47,16 @@
         return node;
     };
 
-    const notify = (message, isError = false) => {
-        let notice = document.getElementById('answer-desk-notice');
-        if (!notice) {
-            notice = element('p', 'qa-desk-notice');
-            notice.id = 'answer-desk-notice';
-            notice.setAttribute('role', 'status');
-            root.insertBefore(notice, manualForm);
-        }
-        notice.textContent = message;
-        notice.classList.toggle('is-error', isError);
+    let toastTimer = null;
+    const notify = (message, tone = 'success') => {
+        if (!toast) return;
+        window.clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.className = `ad-toast ad-toast--${tone} is-visible`;
+        toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+        toastTimer = window.setTimeout(() => {
+            toast.classList.remove('is-visible');
+        }, 3600);
     };
 
     const formatDate = (value, includeTime = false) => {
@@ -96,6 +98,7 @@
         if (!response.ok || result.status !== 'success') {
             throw new Error(result.message || 'The Answer Desk request failed.');
         }
+        listCache.clear();
         return result;
     };
 
@@ -152,12 +155,66 @@
     const toggleDetail = (row) => {
         const existing = row.querySelector(':scope > .qa-desk-detail');
         if (existing) {
-            existing.remove();
+            if (existing.dataset.closing !== 'true') closeDetail(existing);
             return null;
         }
         const detail = element('div', 'qa-desk-detail');
         row.append(detail);
         return detail;
+    };
+
+    const revealDetail = (host) => {
+        const panel = host.firstElementChild;
+        if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const target = panel.getBoundingClientRect().height;
+        if (!target) return;
+        panel.style.overflow = 'hidden';
+        const animation = panel.animate(
+            [
+                { height: '0px', opacity: 0, transform: 'translateY(-4px)' },
+                { height: `${target}px`, opacity: 1, transform: 'translateY(0)' },
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+        );
+        animation.onfinish = () => {
+            panel.style.overflow = '';
+        };
+    };
+
+    const closeDetail = (host) => {
+        if (host.dataset.closing === 'true') return Promise.resolve();
+        host.dataset.closing = 'true';
+        const panel = host.firstElementChild;
+        if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            host.remove();
+            return Promise.resolve();
+        }
+
+        panel.getAnimations().forEach((animation) => animation.cancel());
+        const target = panel.getBoundingClientRect().height;
+        if (!target) {
+            host.remove();
+            return Promise.resolve();
+        }
+        panel.style.boxSizing = 'border-box';
+        panel.style.height = `${target}px`;
+        panel.style.overflow = 'hidden';
+
+        return new Promise((resolve) => {
+            const animation = panel.animate(
+                [
+                    { height: `${target}px`, opacity: 1, transform: 'translateY(0)' },
+                    { height: '0px', opacity: 0, transform: 'translateY(-4px)' },
+                ],
+                { duration: 260, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+            );
+            const finish = () => {
+                host.remove();
+                resolve();
+            };
+            animation.onfinish = finish;
+            animation.oncancel = finish;
+        });
     };
 
     const openEditor = (item, action, row) => {
@@ -206,7 +263,7 @@
         save.title = action === 'answer'
             ? 'Save this answer so Kaya can use it'
             : action === 'restore' ? 'Save this edit and make the answer live again' : 'Save changes to this answer';
-        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost', () => host.remove());
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost', () => closeDetail(host));
         actions.append(save, cancel);
 
         form.append(answerLabel, formRow, actions);
@@ -221,16 +278,18 @@
                     review_by: reviewBy.value,
                 });
                 notify(action === 'answer'
-                    ? 'Answer saved.'
+                    ? 'Question answered.'
                     : action === 'restore' ? 'Answer republished. Kaya can use it again.' : 'Answer updated.');
+                await closeDetail(host);
                 await loadItems();
             } catch (error) {
-                notify(error.message, true);
+                notify(error.message, 'error');
                 save.disabled = false;
             }
         });
 
         host.append(form);
+        revealDetail(host);
         answer.focus();
     };
 
@@ -253,23 +312,25 @@
             try {
                 if (checkbox.checked) {
                     await request('return_pending', { id: item.id });
-                    notify('Question sent back to the pending queue.');
+                    notify('Question sent back to pending.', 'warning');
                 } else {
                     await request('retract', { id: item.id });
-                    notify('Answer taken down. Kaya will stop using it.');
+                    notify('Answer taken down.', 'neutral');
                 }
+                await closeDetail(host);
                 await loadItems();
             } catch (error) {
-                notify(error.message, true);
+                notify(error.message, 'error');
                 confirm.disabled = false;
             }
         }, 'Confirm taking this answer down');
         const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost',
-            () => host.remove(), 'Keep this answer live');
+            () => closeDetail(host), 'Keep this answer live');
         actions.append(confirm, cancel);
         box.append(actions);
 
         host.append(box);
+        revealDetail(host);
         checkbox.focus();
     };
 
@@ -293,9 +354,10 @@
                         flag_id: Number(flag.id),
                     });
                     notify('Feedback flag resolved.');
+                    await closeDetail(host);
                     await loadItems();
                 } catch (error) {
-                    notify(error.message, true);
+                    notify(error.message, 'error');
                     resolve.disabled = false;
                 }
             });
@@ -304,6 +366,7 @@
         });
 
         host.append(section);
+        revealDetail(host);
     };
 
     const buildActions = (item, kind, row) => {
@@ -317,11 +380,11 @@
 
         if (item.status === 'dismissed') {
             actions.append(createButton('Reopen', 'qa-desk-btn qa-desk-btn--ghost',
-                () => updateAction(item.id, 'reopen', 'Question reopened in the pending queue.'),
+                () => updateAction(item.id, 'reopen', 'Question reopened in the pending queue.', 'warning'),
                 'Move this question back to Pending'));
         } else if (kind === 'pending') {
             actions.append(createButton('Dismiss', 'qa-desk-btn qa-desk-btn--ghost',
-                () => updateAction(item.id, 'dismiss', 'Question dismissed.'),
+                () => updateAction(item.id, 'dismiss', 'Question dismissed.', 'neutral'),
                 'Dismiss this question without answering'));
             actions.append(createButton('Answer', 'qa-desk-btn qa-desk-btn--primary',
                 () => openEditor(item, 'answer', row), 'Write an answer for Kaya to use'));
@@ -334,7 +397,7 @@
             actions.append(createButton('Edit & republish', 'qa-desk-btn qa-desk-btn--primary',
                 () => openEditor(item, 'restore', row), 'Edit this answer and make it live again'));
             actions.append(createButton('Send back to pending', 'qa-desk-btn qa-desk-btn--ghost',
-                () => updateAction(item.id, 'return_pending', 'Question returned to pending.'),
+                () => updateAction(item.id, 'return_pending', 'Question sent back to pending.', 'warning'),
                 'Return this question to the pending queue'));
         }
 
@@ -359,37 +422,13 @@
         return row;
     };
 
-    const renderSkeleton = () => {
-        const fragment = document.createDocumentFragment();
-        for (let index = 0; index < 3; index += 1) {
-            const row = element('div', 'qa-desk-row qa-desk-row--skeleton');
-            row.setAttribute('aria-hidden', 'true');
-            const content = element('div', 'qa-desk-row-content');
-            content.append(
-                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--question'),
-                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--answer'),
-                element('span', 'qa-desk-skeleton-line qa-desk-skeleton-line--meta')
-            );
-            const actions = element('div', 'qa-desk-actions');
-            actions.append(
-                element('span', 'qa-desk-skeleton-btn'),
-                element('span', 'qa-desk-skeleton-btn qa-desk-skeleton-btn--primary')
-            );
-            const body = element('div', 'qa-desk-row-body');
-            body.append(content, actions);
-            row.append(body);
-            fragment.append(row);
-        }
-        return fragment;
-    };
-
-    const updateAction = async (id, action, successMessage) => {
+    const updateAction = async (id, action, successMessage, tone = 'success') => {
         try {
             await request(action, { id });
-            notify(successMessage);
+            notify(successMessage, tone);
             await loadItems();
         } catch (error) {
-            notify(error.message, true);
+            notify(error.message, 'error');
         }
     };
 
@@ -466,13 +505,56 @@
         });
     };
 
+    const cacheKey = () => `${activeFilter}|${currentPage}|${searchTerm}`;
+    const itemsSignature = (data) => JSON.stringify(Array.isArray(data.items) ? data.items : []);
+
+    const renderList = (data) => {
+        currentPage = Number(data.page || 1);
+        totalPages = Math.max(1, Number(data.total_pages || 1));
+        updateCounts(data.counts || {});
+
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+            showEmpty(searchTerm
+                ? `No questions match “${searchTerm}”. Try a different search.`
+                : (emptyCopy[activeFilter] || 'No questions in this view.'));
+            return;
+        }
+
+        list.hidden = false;
+        emptyBox.hidden = true;
+        list.replaceChildren();
+        items.forEach((item, index) => {
+            const row = renderRow(item);
+            row.classList.add('is-entering');
+            row.style.setProperty('--qa-row-delay', `${Math.min(index * 18, 100)}ms`);
+            list.append(row);
+        });
+        renderPagination(currentPage, Number(data.total || 0));
+    };
+
     async function loadItems() {
         const seq = ++requestId;
+        const key = cacheKey();
+        const cached = listCache.get(key);
+        let loaderTimer = null;
+        const showLoading = () => {
+            emptyBox.hidden = true;
+            list.hidden = false;
+            list.replaceChildren(element('p', 'qa-desk-loading', 'Loading...'));
+        };
+
         if (panel) panel.setAttribute('aria-busy', 'true');
 
-        emptyBox.hidden = true;
-        list.hidden = false;
-        list.replaceChildren(renderSkeleton());
+        if (cached) {
+            renderList(cached);
+        } else if (!list.querySelector('.qa-desk-row')) {
+            showLoading();
+        } else {
+            loaderTimer = window.setTimeout(() => {
+                if (seq === requestId) showLoading();
+            }, 160);
+        }
 
         const params = new URLSearchParams({
             action: 'list',
@@ -487,40 +569,37 @@
                 headers: { Accept: 'application/json' },
             });
             const result = await response.json();
+            window.clearTimeout(loaderTimer);
             if (seq !== requestId) return;
             if (!response.ok || result.status !== 'success') {
                 throw new Error(result.message || 'Unable to load questions.');
             }
 
             const data = result.data || {};
-            currentPage = Number(data.page || 1);
-            totalPages = Math.max(1, Number(data.total_pages || 1));
-            updateCounts(data.counts || {});
+            listCache.set(key, data);
 
-            const items = Array.isArray(data.items) ? data.items : [];
-            if (!items.length) {
-                showEmpty(searchTerm
-                    ? `No questions match “${searchTerm}”. Try a different search.`
-                    : (emptyCopy[activeFilter] || 'No questions in this view.'));
-                return;
+            if (!cached || itemsSignature(data) !== itemsSignature(cached)) {
+                renderList(data);
+            } else {
+                currentPage = Number(data.page || 1);
+                totalPages = Math.max(1, Number(data.total_pages || 1));
+                updateCounts(data.counts || {});
+                renderPagination(currentPage, Number(data.total || 0));
             }
-
-            list.hidden = false;
-            emptyBox.hidden = true;
-            list.replaceChildren();
-            items.forEach((item) => list.append(renderRow(item)));
-            renderPagination(currentPage, Number(data.total || 0));
         } catch (error) {
             if (seq !== requestId) return;
-            showEmpty(error.message);
+            window.clearTimeout(loaderTimer);
+            if (!cached) showEmpty(error.message);
         } finally {
+            window.clearTimeout(loaderTimer);
             if (seq === requestId && panel) panel.removeAttribute('aria-busy');
         }
     }
 
     const selectTab = (tab, focus = false) => {
-        applyFilter(tab.dataset.filter);
         if (focus) tab.focus();
+        if (tab.dataset.filter === activeFilter) return;
+        applyFilter(tab.dataset.filter);
         loadItems();
     };
 
@@ -580,14 +659,77 @@
         });
     }
 
+    let manualOpen = false;
+    const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const openManual = () => {
+        manualOpen = true;
+        addToggle.setAttribute('aria-expanded', 'true');
+        manualForm.getAnimations().forEach((animation) => animation.cancel());
+        manualForm.style.height = '';
+        manualForm.style.overflow = '';
+        manualForm.hidden = false;
+        if (prefersReducedMotion()) return;
+
+        const target = manualForm.getBoundingClientRect().height;
+        if (!target) return;
+        manualForm.style.overflow = 'hidden';
+        const animation = manualForm.animate(
+            [
+                { height: '0px', opacity: 0, transform: 'translateY(-4px)' },
+                { height: `${target}px`, opacity: 1, transform: 'translateY(0)' },
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+        );
+        animation.onfinish = () => {
+            manualForm.style.height = '';
+            manualForm.style.overflow = '';
+        };
+    };
+
+    const closeManual = () => {
+        if (!manualOpen) return;
+        manualOpen = false;
+        addToggle.setAttribute('aria-expanded', 'false');
+        manualForm.getAnimations().forEach((animation) => animation.cancel());
+        manualForm.style.height = '';
+        manualForm.style.overflow = '';
+
+        const target = manualForm.getBoundingClientRect().height;
+        if (prefersReducedMotion() || !target) {
+            manualForm.hidden = true;
+            return;
+        }
+
+        manualForm.style.boxSizing = 'border-box';
+        manualForm.style.height = `${target}px`;
+        manualForm.style.overflow = 'hidden';
+        const animation = manualForm.animate(
+            [
+                { height: `${target}px`, opacity: 1, transform: 'translateY(0)' },
+                { height: '0px', opacity: 0, transform: 'translateY(-4px)' },
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+        );
+        animation.onfinish = () => {
+            manualForm.hidden = true;
+            manualForm.style.height = '';
+            manualForm.style.overflow = '';
+        };
+    };
+
     addToggle.addEventListener('click', () => {
-        manualForm.hidden = !manualForm.hidden;
-        if (!manualForm.hidden) manualForm.querySelector('[name="question"]').focus();
+        if (manualOpen) {
+            closeManual();
+            return;
+        }
+        openManual();
+        manualForm.querySelector('[name="question"]').focus();
     });
     addCancel.addEventListener('click', () => {
         manualForm.reset();
         if (manualCounter) manualCounter.textContent = '0 / 1500';
-        manualForm.hidden = true;
+        closeManual();
     });
     manualForm.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -603,14 +745,14 @@
             });
             manualForm.reset();
             if (manualCounter) manualCounter.textContent = '0 / 1500';
-            manualForm.hidden = true;
-            notify('Manual FAQ added.');
+            closeManual();
+            notify('FAQ added. Kaya can use it now.');
             searchTerm = '';
             if (searchInput) searchInput.value = '';
             applyFilter('answered');
             await loadItems();
         } catch (error) {
-            notify(error.message, true);
+            notify(error.message, 'error');
         } finally {
             submit.disabled = false;
         }

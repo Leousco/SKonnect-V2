@@ -53,6 +53,9 @@ $rawIds = is_array($request) ? ($request['faq_ids'] ?? null) : null;
 $reason = is_array($request) && is_string($request['reason'] ?? null)
     ? trim($request['reason'])
     : null;
+if ($reason === '') {
+    $reason = null;
+}
 if (!is_array($rawIds) || $rawIds === [] || count($rawIds) > 10 || ($reason !== null && mb_strlen($reason, 'UTF-8') > 300)) {
     answerFlagResponse(400, ['success' => false, 'message' => 'Invalid answer feedback request.']);
 }

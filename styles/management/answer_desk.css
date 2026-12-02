@@ -229,6 +229,225 @@
     margin-bottom: 16px;
 }
 
+.qa-desk-toolbar {
+    position: relative;
+    margin: -4px 0 12px;
+}
+
+.qa-desk-toolbar[hidden] {
+    display: none;
+}
+
+.qa-desk-toolbar:not([hidden]) {
+    animation: qa-desk-row-in 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+
+.qa-desk-toolbar-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 7px 10px 7px 14px;
+    border: 1px solid var(--qa-border);
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.qa-desk-selection-controls,
+.qa-desk-bulk-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.qa-desk-bulk-bar {
+    flex: 1;
+}
+
+.qa-desk-selection-controls[hidden],
+.qa-desk-bulk-bar[hidden],
+.qa-desk-overflow[hidden] {
+    display: none;
+}
+
+.qa-desk-select-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--qa-text);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.qa-desk-select-all input,
+.qa-desk-row-select input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--qa-primary);
+    cursor: pointer;
+}
+
+.qa-desk-select-all input:focus-visible,
+.qa-desk-row-select input:focus-visible {
+    outline: 2px solid var(--qa-primary);
+    outline-offset: 2px;
+}
+
+.qa-desk-dismissed-count {
+    margin-left: auto;
+    color: var(--qa-muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.qa-desk-overflow {
+    position: relative;
+    flex: none;
+    z-index: 20;
+}
+
+.qa-desk-overflow-button {
+    width: 38px;
+    padding: 0;
+    font-size: 22px;
+    letter-spacing: 1px;
+}
+
+.qa-desk-bulk-bar:not([hidden]) {
+    animation: qa-desk-row-in 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+
+.qa-desk-bulk-count {
+    margin-right: auto;
+    color: var(--qa-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.qa-desk-purge-confirm {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 30;
+    display: grid;
+    gap: 10px;
+    width: min(390px, calc(100vw - 32px));
+    max-height: min(600px, calc(100vh - 32px));
+    max-height: min(600px, calc(100dvh - 32px));
+    margin: 0;
+    padding: 18px;
+    border: 1px solid var(--qa-border);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 8px 22px rgb(15 37 69 / 12%);
+    overflow-y: auto;
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+    transform-origin: top right;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.qa-desk-purge-confirm.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.qa-desk-bulk-confirm {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 30;
+    display: grid;
+    gap: 10px;
+    width: min(360px, calc(100vw - 32px));
+    padding: 16px;
+    border: 1px solid var(--qa-border);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 8px 22px rgb(15 37 69 / 14%);
+    animation: qa-desk-row-in 0.18s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+}
+
+.qa-desk-bulk-confirm h2 {
+    margin: 0;
+    color: var(--qa-text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.qa-desk-bulk-confirm p {
+    margin: 0;
+    color: var(--qa-text-2);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.qa-desk-bulk-confirm .qa-desk-takedown-actions {
+    justify-content: flex-end;
+}
+
+.qa-desk-purge-confirm h2 {
+    margin: 0 0 2px;
+    color: var(--qa-text);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.qa-desk-purge-confirm p {
+    margin: 0;
+    color: var(--qa-text-2);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.qa-desk-purge-age {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--qa-text-2);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.qa-desk-purge-age input {
+    width: 64px;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid var(--qa-border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--qa-text);
+    font: inherit;
+    font-size: 16px;
+    text-align: center;
+}
+
+.qa-desk-purge-age input:focus {
+    border-color: var(--qa-primary);
+    box-shadow: 0 0 0 3px rgba(31, 111, 139, 0.15);
+    outline: none;
+}
+
+.qa-desk-purge-confirm .qa-desk-takedown-actions {
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+}
+
+.qa-desk-purge-confirm .qa-desk-btn--danger {
+    min-width: 190px;
+    min-height: 42px;
+}
+
 .qa-desk-tabs {
     display: flex;
     align-items: center;
@@ -441,6 +660,23 @@
     justify-content: space-between;
     gap: 32px;
     padding: 24px 24px 24px 28px;
+}
+
+.qa-desk-row-body.has-selection {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px;
+}
+
+.qa-desk-row-select {
+    display: flex;
+    justify-content: center;
+    padding-top: 2px;
+}
+
+.qa-desk-row.is-selected {
+    border-color: #9ab8c5;
 }
 
 .qa-desk-row-content {
@@ -855,6 +1091,15 @@
         padding: 20px 20px 20px 24px;
     }
 
+    .qa-desk-row-body.has-selection {
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .qa-desk-row-body.has-selection .qa-desk-actions {
+        grid-column: 2;
+    }
+
     .qa-desk-actions {
         flex-wrap: wrap;
         justify-content: flex-start;
@@ -866,6 +1111,48 @@
 }
 
 @media (max-width: 640px) {
+    .qa-desk-toolbar-main {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .qa-desk-selection-controls,
+    .qa-desk-bulk-bar {
+        flex: 1 1 100%;
+    }
+
+    .qa-desk-bulk-bar {
+        flex-wrap: wrap;
+    }
+
+    .qa-desk-overflow {
+        position: absolute;
+        top: 7px;
+        right: 10px;
+    }
+
+    .qa-desk-selection-controls {
+        padding-right: 42px;
+    }
+
+    .qa-desk-dismissed-count {
+        white-space: normal;
+        text-align: right;
+    }
+
+    .qa-desk-purge-confirm {
+        padding: 16px;
+    }
+
+    .qa-desk-purge-confirm .qa-desk-takedown-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .qa-desk-purge-confirm .qa-desk-btn--danger {
+        width: 100%;
+    }
+
     .qa-desk-hero {
         flex-direction: column;
         align-items: flex-start;

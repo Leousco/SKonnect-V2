@@ -31,7 +31,7 @@ $answerDeskAsset = static function (string $relative): string {
         $notifCount = 0;
         include __DIR__ . '/../../../components/management/admin/admin_topbar.php';
         ?>
-        <section class="answer-desk" id="answer-desk" data-endpoint="../../../backend/routes/admin_answer_desk.php" data-filter="pending">
+        <section class="answer-desk" id="answer-desk" data-endpoint="../../../backend/routes/admin_answer_desk.php" data-filter="pending" data-can-delete="1">
             <header class="qa-desk-hero">
                 <div class="qa-desk-hero-icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor">

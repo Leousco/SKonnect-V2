@@ -7,6 +7,7 @@
     if (!root || !list || !manualForm || !addToggle || !addCancel) return;
 
     const endpoint = root.dataset.endpoint;
+    const canDelete = root.dataset.canDelete === '1';
     const tabs = Array.from(root.querySelectorAll('[data-filter]'));
     const countBadges = {
         pending: root.querySelector('[data-count="pending"]'),
@@ -87,6 +88,67 @@
         return button;
     };
 
+    let selectedDismissed = new Set();
+    let visibleDismissedIds = [];
+    let dismissedCount = 0;
+    let purgeConfirm = null;
+    let bulkConfirm = null;
+    let deleteConfirmHost = null;
+    let purgeCountRequestId = 0;
+    let purgeCountTimer = null;
+    let destructiveConfirmRequestId = 0;
+
+    const purgeToolbar = canDelete ? element('div', 'qa-desk-toolbar') : null;
+    const toolbarMain = canDelete ? element('div', 'qa-desk-toolbar-main') : null;
+    const selectionControls = canDelete ? element('div', 'qa-desk-selection-controls') : null;
+    const bulkBar = canDelete ? element('div', 'qa-desk-bulk-bar') : null;
+    const selectAllDismissed = canDelete ? element('input') : null;
+    const dismissedCountText = canDelete ? element('span', 'qa-desk-dismissed-count') : null;
+    const overflow = canDelete ? element('div', 'qa-desk-overflow') : null;
+    const overflowButton = canDelete
+        ? createButton('⋯', 'qa-desk-btn qa-desk-btn--ghost qa-desk-overflow-button', () => openPurge(),
+            'Set an age limit for deleting dismissed questions')
+        : null;
+    const bulkSelectedCount = canDelete ? element('span', 'qa-desk-bulk-count') : null;
+    const bulkReopenButton = canDelete
+        ? createButton('Reopen', 'qa-desk-btn qa-desk-btn--ghost', () => runBulkAction('bulk_reopen'))
+        : null;
+    const bulkDeleteButton = canDelete
+        ? createButton('Delete selected', 'qa-desk-btn qa-desk-btn--danger', () => openBulkDeleteConfirm())
+        : null;
+
+    if (purgeToolbar && toolbarMain && selectionControls && bulkBar
+        && selectAllDismissed && dismissedCountText && overflow && overflowButton
+        && bulkSelectedCount && bulkReopenButton && bulkDeleteButton) {
+        purgeToolbar.hidden = true;
+        selectAllDismissed.type = 'checkbox';
+        selectAllDismissed.setAttribute('aria-label', 'Select all dismissed questions on this page');
+        const selectAllLabel = element('label', 'qa-desk-select-all');
+        selectAllLabel.append(selectAllDismissed, element('span', '', 'Select all dismissed'));
+        selectionControls.append(selectAllLabel, dismissedCountText);
+
+        overflowButton.setAttribute('aria-label', 'Delete dismissed questions by age');
+        overflowButton.setAttribute('aria-haspopup', 'dialog');
+        overflowButton.setAttribute('aria-expanded', 'false');
+        overflowButton.setAttribute('aria-controls', 'answer-desk-purge-popover');
+        overflow.append(overflowButton);
+
+        bulkBar.hidden = true;
+        bulkBar.append(bulkSelectedCount, bulkReopenButton, bulkDeleteButton);
+        toolbarMain.append(selectionControls, bulkBar, overflow);
+        purgeToolbar.append(toolbarMain);
+        panel.before(purgeToolbar);
+
+        selectAllDismissed.addEventListener('change', () => {
+            if (selectAllDismissed.checked) {
+                visibleDismissedIds.forEach((id) => selectedDismissed.add(id));
+            } else {
+                selectedDismissed.clear();
+            }
+            updateSelectionUI();
+        });
+    }
+
     const request = async (action, data = {}) => {
         const response = await fetch(endpoint, {
             method: 'POST',
@@ -100,6 +162,121 @@
         }
         listCache.clear();
         return result;
+    };
+
+    const updateSelectionUI = () => {
+        if (!canDelete) return;
+        const selectedCount = selectedDismissed.size;
+        const visibleSelected = visibleDismissedIds.filter((id) => selectedDismissed.has(id)).length;
+        dismissedCountText.textContent = dismissedCount === 0
+            ? 'No dismissed questions'
+            : `${dismissedCount} dismissed ${dismissedCount === 1 ? 'question' : 'questions'}`;
+        selectAllDismissed.disabled = visibleDismissedIds.length === 0;
+        selectAllDismissed.checked = visibleDismissedIds.length > 0
+            && visibleSelected === visibleDismissedIds.length;
+        selectAllDismissed.indeterminate = visibleSelected > 0
+            && visibleSelected < visibleDismissedIds.length;
+        selectionControls.hidden = false;
+        bulkBar.hidden = selectedCount === 0;
+        overflow.hidden = selectedCount > 0;
+        if (selectedCount > 0) {
+            closePurge();
+        }
+        closeBulkDeleteConfirm(false);
+        bulkSelectedCount.textContent = `${selectedCount} selected`;
+        list.querySelectorAll('.qa-desk-row-select input').forEach((checkbox) => {
+            const row = checkbox.closest('.qa-desk-row');
+            const selected = row && selectedDismissed.has(Number(row.dataset.id));
+            checkbox.checked = Boolean(selected);
+            if (row) row.classList.toggle('is-selected', Boolean(selected));
+        });
+    };
+
+    const closeBulkDeleteConfirm = (restoreFocus = true) => {
+        if (!bulkConfirm) return;
+        bulkConfirm.remove();
+        bulkConfirm = null;
+        if (restoreFocus) bulkDeleteButton.focus();
+    };
+
+    const openBulkDeleteConfirm = () => {
+        if (!bulkBar || selectedDismissed.size === 0) return;
+        if (bulkConfirm) {
+            closeBulkDeleteConfirm();
+            return;
+        }
+        closePurge();
+        if (deleteConfirmHost) {
+            const detail = deleteConfirmHost;
+            deleteConfirmHost = null;
+            closeDetail(detail);
+        }
+
+        const count = selectedDismissed.size;
+        const box = element('section', 'qa-desk-bulk-confirm');
+        box.id = 'answer-desk-bulk-delete-confirm';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-labelledby', 'answer-desk-bulk-delete-title');
+        box.setAttribute('aria-describedby', 'answer-desk-bulk-delete-warning');
+        box.append(
+            element('h2', '', `Delete ${count} selected dismissed ${count === 1 ? 'question' : 'questions'}?`),
+            element('p', '', 'This permanently deletes the selected questions. This cannot be undone.')
+        );
+        box.querySelector('h2').id = 'answer-desk-bulk-delete-title';
+        box.querySelector('p').id = 'answer-desk-bulk-delete-warning';
+
+        const actions = element('div', 'qa-desk-takedown-actions');
+        const confirm = createButton('Delete selected', 'qa-desk-btn qa-desk-btn--danger', () => {
+            confirm.disabled = true;
+            runBulkAction('bulk_delete');
+        });
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost',
+            () => closeBulkDeleteConfirm());
+        actions.append(confirm, cancel);
+        box.append(actions);
+        purgeToolbar.append(box);
+        bulkConfirm = box;
+        box.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            closeBulkDeleteConfirm();
+        });
+        confirm.focus();
+    };
+
+    const runBulkAction = async (action) => {
+        const ids = Array.from(selectedDismissed);
+        if (!ids.length) return;
+        closeBulkDeleteConfirm(false);
+        bulkReopenButton.disabled = true;
+        bulkDeleteButton.disabled = true;
+        try {
+            if (purgeConfirm) openPurge();
+            if (deleteConfirmHost) {
+                const detail = deleteConfirmHost;
+                deleteConfirmHost = null;
+                await closeDetail(detail);
+            }
+            const result = await request(action, { ids });
+            const changedCount = Number(action === 'bulk_delete'
+                ? result.data.deleted_count
+                : result.data.reopened_count);
+            if (!Number.isInteger(changedCount) || changedCount < 0) {
+                throw new Error('The bulk action returned an invalid question count.');
+            }
+            notify(action === 'bulk_delete'
+                ? `${changedCount} dismissed ${changedCount === 1 ? 'question' : 'questions'} deleted.`
+                : `${changedCount} dismissed ${changedCount === 1 ? 'question' : 'questions'} reopened.`,
+            action === 'bulk_delete' ? 'neutral' : 'warning');
+            selectedDismissed.clear();
+            updateSelectionUI();
+            await loadItems();
+        } catch (error) {
+            notify(error.message, 'error');
+        } finally {
+            bulkReopenButton.disabled = false;
+            bulkDeleteButton.disabled = false;
+        }
     };
 
     const kindFor = (item) => {
@@ -334,6 +511,166 @@
         checkbox.focus();
     };
 
+    const closePurge = () => {
+        if (!purgeConfirm) return;
+        destructiveConfirmRequestId += 1;
+        window.clearTimeout(purgeCountTimer);
+        purgeCountRequestId += 1;
+        purgeConfirm.remove();
+        purgeConfirm = null;
+        overflowButton.setAttribute('aria-expanded', 'false');
+        if (!purgeToolbar.hidden && !overflow.hidden) overflowButton.focus();
+    };
+
+    const openPurge = async () => {
+        if (!purgeToolbar) return;
+        if (purgeConfirm) {
+            closePurge();
+            return;
+        }
+
+        closeBulkDeleteConfirm(false);
+        const requestId = ++destructiveConfirmRequestId;
+        if (deleteConfirmHost) {
+            const detail = deleteConfirmHost;
+            deleteConfirmHost = null;
+            await closeDetail(detail);
+            if (requestId !== destructiveConfirmRequestId) return;
+        }
+
+        const box = element('section', 'qa-desk-purge-confirm');
+        box.setAttribute('role', 'dialog');
+        box.id = 'answer-desk-purge-popover';
+        box.setAttribute('aria-labelledby', 'answer-desk-purge-title');
+        box.setAttribute('aria-describedby', 'answer-desk-purge-warning');
+        box.append(
+            element('h2', '', 'Delete old dismissed questions'),
+            element('p', '', 'This permanently deletes dismissed questions. This cannot be undone.')
+        );
+        box.querySelector('h2').id = 'answer-desk-purge-title';
+        box.querySelector('p').id = 'answer-desk-purge-warning';
+        const countLine = element('p', '', 'Checking which questions qualify...');
+        box.append(countLine);
+
+        const label = element('label', 'qa-desk-purge-age', 'Older than');
+        const daysInput = element('input');
+        daysInput.type = 'number';
+        daysInput.name = 'older_than_days';
+        daysInput.min = '7';
+        daysInput.max = '365';
+        daysInput.step = '1';
+        daysInput.value = '30';
+        daysInput.required = true;
+        daysInput.setAttribute('aria-label', 'Age in days');
+        label.append(daysInput, document.createTextNode(' days'));
+        box.append(label);
+
+        const actions = element('div', 'qa-desk-takedown-actions');
+        const confirm = createButton('Delete old dismissed', 'qa-desk-btn qa-desk-btn--danger', async () => {
+            if (confirm.disabled) return;
+            if (!daysInput.reportValidity()) return;
+            confirm.disabled = true;
+            try {
+                const result = await request('purge_dismissed', {
+                    older_than_days: Number(daysInput.value),
+                });
+                const removed = Number(result.data.deleted_count || 0);
+                notify(removed === 0
+                    ? 'No dismissed questions were old enough to delete.'
+                    : `${removed} dismissed ${removed === 1 ? 'question' : 'questions'} deleted.`, 'neutral');
+                closePurge();
+                await loadItems();
+            } catch (error) {
+                notify(error.message, 'error');
+                confirm.disabled = false;
+            }
+        }, 'Delete old dismissed');
+        confirm.setAttribute('aria-label', 'Delete old dismissed');
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost', () => {
+            closePurge();
+        });
+        actions.append(confirm, cancel);
+        box.append(actions);
+        overflow.append(box);
+        purgeConfirm = box;
+        overflowButton.setAttribute('aria-expanded', 'true');
+        window.requestAnimationFrame(() => {
+            if (purgeConfirm === box) box.classList.add('is-open');
+        });
+        box.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closePurge();
+            }
+        });
+        daysInput.focus();
+
+        const validDays = () => {
+            const days = daysInput.valueAsNumber;
+            return Number.isInteger(days) && days >= 7 && days <= 365;
+        };
+        const setCount = (count, days) => {
+            countLine.textContent = count === 0
+                ? `No dismissed questions are older than ${days} days.`
+                : `${count} dismissed ${count === 1 ? 'question is' : 'questions are'} older than ${days} days and will be deleted.`;
+            confirm.disabled = count === 0 || !validDays();
+        };
+        const loadPurgeCount = async (days, requestId) => {
+            const params = new URLSearchParams({
+                action: 'purge_count',
+                older_than_days: String(days),
+            });
+            try {
+                const response = await fetch(`${endpoint}?${params.toString()}`, {
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    throw new Error(result.message || 'Unable to count dismissed questions.');
+                }
+                if (requestId !== purgeCountRequestId || purgeConfirm !== box) return;
+                const count = Number(result.data && result.data.count);
+                if (!Number.isInteger(count) || count < 0) {
+                    throw new Error('The dismissed question count was invalid.');
+                }
+                setCount(count, days);
+            } catch (error) {
+                if (requestId !== purgeCountRequestId || purgeConfirm !== box) return;
+                countLine.textContent = 'Unable to check which questions qualify.';
+                confirm.disabled = true;
+                notify(error.message, 'error');
+            }
+        };
+        const checkPurgeCount = (debounce) => {
+            window.clearTimeout(purgeCountTimer);
+            const requestId = ++purgeCountRequestId;
+            const days = daysInput.valueAsNumber;
+            if (!validDays()) {
+                countLine.textContent = 'Enter a whole number between 7 and 365 days.';
+                confirm.disabled = true;
+                return;
+            }
+
+            countLine.textContent = 'Checking which questions qualify...';
+            confirm.disabled = true;
+            if (debounce) {
+                purgeCountTimer = window.setTimeout(() => loadPurgeCount(days, requestId), 300);
+            } else {
+                loadPurgeCount(days, requestId);
+            }
+        };
+        daysInput.addEventListener('input', () => checkPurgeCount(true));
+        checkPurgeCount(false);
+    };
+
+    if (canDelete) {
+        document.addEventListener('click', (event) => {
+            if (purgeConfirm && !overflow.contains(event.target)) closePurge();
+            if (bulkConfirm && !purgeToolbar.contains(event.target)) closeBulkDeleteConfirm(false);
+        });
+    }
+
     const openFeedback = (item, row) => {
         const host = toggleDetail(row);
         if (!host) return;
@@ -382,6 +719,10 @@
             actions.append(createButton('Reopen', 'qa-desk-btn qa-desk-btn--ghost',
                 () => updateAction(item.id, 'reopen', 'Question reopened in the pending queue.', 'warning'),
                 'Move this question back to Pending'));
+            if (canDelete && activeFilter === 'taken_down') {
+                actions.append(createButton('Delete permanently', 'qa-desk-btn qa-desk-btn--danger',
+                    () => openDelete(item, row), 'Permanently delete this dismissed question'));
+            }
         } else if (kind === 'pending') {
             actions.append(createButton('Dismiss', 'qa-desk-btn qa-desk-btn--ghost',
                 () => updateAction(item.id, 'dismiss', 'Question dismissed.', 'neutral'),
@@ -404,6 +745,55 @@
         return actions;
     };
 
+    const openDelete = (item, row) => {
+        destructiveConfirmRequestId += 1;
+        closeBulkDeleteConfirm(false);
+        if (purgeConfirm) openPurge();
+        if (deleteConfirmHost) {
+            if (deleteConfirmHost.parentElement === row) {
+                const detail = deleteConfirmHost;
+                deleteConfirmHost = null;
+                closeDetail(detail);
+                return;
+            }
+            const detail = deleteConfirmHost;
+            deleteConfirmHost = null;
+            closeDetail(detail);
+        }
+
+        const host = toggleDetail(row);
+        if (!host) return;
+        deleteConfirmHost = host;
+
+        const box = element('div', 'qa-desk-takedown');
+        box.append(element('p', '', 'This permanently deletes the question. This cannot be undone.'));
+        const actions = element('div', 'qa-desk-takedown-actions');
+        const confirm = createButton('Delete permanently', 'qa-desk-btn qa-desk-btn--danger', async () => {
+            confirm.disabled = true;
+            try {
+                await request('delete', { id: item.id });
+                notify('Question deleted.', 'neutral');
+                selectedDismissed.delete(Number(item.id));
+                updateSelectionUI();
+                deleteConfirmHost = null;
+                await closeDetail(host);
+                await loadItems();
+            } catch (error) {
+                notify(error.message, 'error');
+                confirm.disabled = false;
+            }
+        });
+        const cancel = createButton('Cancel', 'qa-desk-btn qa-desk-btn--ghost', () => {
+            deleteConfirmHost = null;
+            closeDetail(host);
+        });
+        actions.append(confirm, cancel);
+        box.append(actions);
+        host.append(box);
+        revealDetail(host);
+        confirm.focus();
+    };
+
     const renderRow = (item) => {
         const row = element('article', 'qa-desk-row');
         row.dataset.id = String(item.id);
@@ -417,6 +807,22 @@
         content.append(buildMeta(item, kind));
 
         const body = element('div', 'qa-desk-row-body');
+        if (canDelete && activeFilter === 'taken_down' && item.status === 'dismissed') {
+            body.classList.add('has-selection');
+            const selection = element('label', 'qa-desk-row-select');
+            const checkbox = element('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = selectedDismissed.has(Number(item.id));
+            checkbox.setAttribute('aria-label', `Select dismissed question: ${item.question || 'No question text'}`);
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) selectedDismissed.add(Number(item.id));
+                else selectedDismissed.delete(Number(item.id));
+                updateSelectionUI();
+            });
+            selection.append(checkbox);
+            body.append(selection);
+            row.classList.toggle('is-selected', checkbox.checked);
+        }
         body.append(content, buildActions(item, kind, row));
         row.append(body);
         return row;
@@ -425,6 +831,10 @@
     const updateAction = async (id, action, successMessage, tone = 'success') => {
         try {
             await request(action, { id });
+            if (action === 'reopen' || action === 'delete') {
+                selectedDismissed.delete(Number(id));
+                updateSelectionUI();
+            }
             notify(successMessage, tone);
             await loadItems();
         } catch (error) {
@@ -433,10 +843,12 @@
     };
 
     const updateCounts = (counts) => {
+        dismissedCount = Number(counts && counts.dismissed_count ? counts.dismissed_count : 0);
         Object.entries(countBadges).forEach(([key, badge]) => {
             if (!badge) return;
             badge.textContent = String(Number(counts && counts[key] ? counts[key] : 0));
         });
+        updateSelectionUI();
     };
 
     const renderPagination = (page, total) => {
@@ -478,6 +890,8 @@
             }
             button.addEventListener('click', () => {
                 if (entry === currentPage) return;
+                selectedDismissed.clear();
+                updateSelectionUI();
                 currentPage = entry;
                 loadItems();
             });
@@ -488,6 +902,8 @@
     const showEmpty = (message) => {
         list.hidden = true;
         list.replaceChildren();
+        visibleDismissedIds = [];
+        updateSelectionUI();
         emptyBox.hidden = false;
         emptyText.textContent = message;
         pagination.hidden = true;
@@ -496,6 +912,12 @@
     const applyFilter = (filter) => {
         activeFilter = filter;
         currentPage = 1;
+        destructiveConfirmRequestId += 1;
+        if (purgeToolbar) purgeToolbar.hidden = filter !== 'taken_down';
+        if (purgeConfirm) openPurge();
+        selectedDismissed.clear();
+        visibleDismissedIds = [];
+        updateSelectionUI();
         tabs.forEach((button) => {
             const selected = button.dataset.filter === filter;
             button.classList.toggle('is-selected', selected);
@@ -516,6 +938,9 @@
         updateCounts(data.counts || {});
 
         const items = Array.isArray(data.items) ? data.items : [];
+        visibleDismissedIds = items
+            .filter((item) => item.status === 'dismissed')
+            .map((item) => Number(item.id));
         if (!items.length) {
             showEmpty(searchTerm
                 ? `No questions match “${searchTerm}”. Try a different search.`
@@ -532,6 +957,7 @@
             row.style.setProperty('--qa-row-delay', `${Math.min(index * 18, 100)}ms`);
             list.append(row);
         });
+        updateSelectionUI();
         renderPagination(currentPage, Number(data.total || 0));
     };
 
@@ -623,6 +1049,9 @@
         const value = searchInput ? searchInput.value.trim() : '';
         if (value === searchTerm) return;
         searchTerm = value;
+        selectedDismissed.clear();
+        visibleDismissedIds = [];
+        updateSelectionUI();
         currentPage = 1;
         loadItems();
     };
@@ -642,11 +1071,15 @@
 
     prevBtn.addEventListener('click', () => {
         if (currentPage <= 1) return;
+        selectedDismissed.clear();
+        updateSelectionUI();
         currentPage -= 1;
         loadItems();
     });
     nextBtn.addEventListener('click', () => {
         if (currentPage >= totalPages) return;
+        selectedDismissed.clear();
+        updateSelectionUI();
         currentPage += 1;
         loadItems();
     });

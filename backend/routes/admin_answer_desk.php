@@ -35,6 +35,20 @@ function answerDeskBool($value): bool
         || $value === 't' || $value === 'true';
 }
 
+function answerDeskPurgeCondition(): string
+{
+    return "status = 'dismissed' AND updated_at < NOW() - make_interval(days => :days)";
+}
+
+function answerDeskPurgeDays($value): int|false
+{
+    return filter_var(
+        $value,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 7, 'max_range' => 365]]
+    );
+}
+
 function answerDeskCounts(PDO $db): array
 {
     $stmt = $db->query(
@@ -42,6 +56,7 @@ function answerDeskCounts(PDO $db): array
             COUNT(*) FILTER (WHERE q.status = 'pending' AND q.is_active = TRUE) AS pending,
             COUNT(*) FILTER (WHERE q.status = 'answered' AND q.is_active = TRUE) AS live,
             COUNT(*) FILTER (WHERE q.is_active = FALSE OR q.status = 'dismissed') AS taken_down,
+            COUNT(*) FILTER (WHERE q.status = 'dismissed') AS dismissed_count,
             COUNT(*) FILTER (
                 WHERE EXISTS (
                     SELECT 1 FROM chatbot_answer_flags ff
@@ -58,6 +73,7 @@ function answerDeskCounts(PDO $db): array
         'pending' => (int) ($row['pending'] ?? 0),
         'live' => (int) ($row['live'] ?? 0),
         'taken_down' => (int) ($row['taken_down'] ?? 0),
+        'dismissed_count' => (int) ($row['dismissed_count'] ?? 0),
         'attention' => (int) ($row['attention'] ?? 0),
     ];
 }
@@ -197,6 +213,29 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'list') {
     }
 }
 
+if ($method === 'GET' && ($_GET['action'] ?? '') === 'purge_count') {
+    if (RoleMiddleware::currentRole() !== 'admin') {
+        answerDeskResponse('error', 'Administrator access is required.', [], 403);
+    }
+    $olderThanDays = answerDeskPurgeDays($_GET['older_than_days'] ?? 30);
+    if ($olderThanDays === false) {
+        answerDeskResponse('error', 'Age must be between 7 and 365 days.', [], 400);
+    }
+
+    try {
+        $db = (new Database())->getConnection();
+        $stmt = $db->prepare(
+            'SELECT COUNT(*) FROM chatbot_questions WHERE ' . answerDeskPurgeCondition()
+        );
+        $stmt->bindValue(':days', $olderThanDays, PDO::PARAM_INT);
+        $stmt->execute();
+        answerDeskResponse('success', 'OK', ['count' => (int) $stmt->fetchColumn()]);
+    } catch (Throwable $e) {
+        error_log('Answer Desk purge count failed.');
+        answerDeskResponse('error', 'Unable to count dismissed questions for purge.', [], 500);
+    }
+}
+
 if ($method === 'GET' && ($_GET['action'] ?? '') === 'counts') {
     try {
         $db = (new Database())->getConnection();
@@ -230,9 +269,36 @@ $question = is_string($request['question'] ?? null) ? trim($request['question'])
 $answer = is_string($request['answer'] ?? null) ? trim($request['answer']) : '';
 $keywords = is_string($request['keywords'] ?? null) ? trim($request['keywords']) : '';
 $reviewBy = answerDeskDate(is_string($request['review_by'] ?? null) ? $request['review_by'] : null);
+$olderThanDays = null;
+$bulkIds = null;
 
 if ($reviewBy === false) {
     answerDeskResponse('error', 'Review date must use YYYY-MM-DD.', [], 400);
+}
+if (in_array($action, ['bulk_delete', 'bulk_reopen'], true)) {
+    $requestedIds = $request['ids'] ?? null;
+    if (!is_array($requestedIds) || $requestedIds === [] || count($requestedIds) > 100) {
+        answerDeskResponse('error', 'A valid list of question IDs is required.', [], 400);
+    }
+    $bulkIds = [];
+    foreach ($requestedIds as $requestedId) {
+        $validatedId = filter_var(
+            $requestedId,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+        if ($validatedId === false) {
+            answerDeskResponse('error', 'A valid list of question IDs is required.', [], 400);
+        }
+        $bulkIds[] = (int) $validatedId;
+    }
+    $bulkIds = array_values(array_unique($bulkIds));
+}
+if ($action === 'purge_dismissed') {
+    $olderThanDays = answerDeskPurgeDays($request['older_than_days'] ?? 30);
+    if ($olderThanDays === false) {
+        answerDeskResponse('error', 'Age must be between 7 and 365 days.', [], 400);
+    }
 }
 if (mb_strlen($keywords, 'UTF-8') > 500) {
     answerDeskResponse('error', 'Keywords must be 500 characters or fewer.', [], 400);
@@ -245,7 +311,8 @@ if (in_array($action, ['answer', 'edit_answer', 'restore', 'manual_add'], true))
 if ($action === 'manual_add' && ($question === '' || mb_strlen($question, 'UTF-8') > 300)) {
     answerDeskResponse('error', 'Question is required and must be 300 characters or fewer.', [], 400);
 }
-if ($action !== 'manual_add' && $id === false) {
+if (!in_array($action, ['manual_add', 'purge_dismissed', 'bulk_delete', 'bulk_reopen'], true)
+    && $id === false) {
     answerDeskResponse('error', 'A valid question ID is required.', [], 400);
 }
 
@@ -254,9 +321,92 @@ try {
     $log = new ActivityLogModel($db);
     $notifyIds = [];
     $questionId = 0;
+    $deletedCount = null;
+    $bulkCount = null;
     $db->beginTransaction();
 
-    if ($action === 'manual_add') {
+    if (in_array($action, ['delete', 'purge_dismissed', 'bulk_delete'], true)
+        && RoleMiddleware::currentRole() !== 'admin') {
+        $db->rollBack();
+        answerDeskResponse('error', 'Administrator access is required.', [], 403);
+    }
+
+    if (in_array($action, ['bulk_delete', 'bulk_reopen'], true)) {
+        $placeholders = implode(',', array_fill(0, count($bulkIds), '?'));
+        $current = $db->prepare(
+            "SELECT id, question, status FROM chatbot_questions
+             WHERE id IN ({$placeholders})
+             ORDER BY id
+             FOR UPDATE"
+        );
+        foreach ($bulkIds as $index => $bulkId) {
+            $current->bindValue($index + 1, $bulkId, PDO::PARAM_INT);
+        }
+        $current->execute();
+        $rows = $current->fetchAll(PDO::FETCH_ASSOC);
+        if (count($rows) !== count($bulkIds)) {
+            $db->rollBack();
+            answerDeskResponse('error', 'One or more questions could not be found.', [], 404);
+        }
+        foreach ($rows as $bulkRow) {
+            if ($bulkRow['status'] !== 'dismissed') {
+                $db->rollBack();
+                answerDeskResponse('error', 'Only dismissed questions can be changed.', [], 409);
+            }
+        }
+
+        if ($action === 'bulk_delete') {
+            foreach ($rows as $bulkRow) {
+                $log->log($actorId, 'chatbot_question_deleted', [
+                    'target_type' => 'chatbot_question',
+                    'target_id' => (int) $bulkRow['id'],
+                    'notes' => 'Dismissed community question permanently deleted: '
+                        . mb_strimwidth((string) $bulkRow['question'], 0, 120, '...', 'UTF-8'),
+                ]);
+            }
+            $stmt = $db->prepare(
+                "DELETE FROM chatbot_questions
+                 WHERE status = 'dismissed' AND id IN ({$placeholders})"
+            );
+            foreach ($bulkIds as $index => $bulkId) {
+                $stmt->bindValue($index + 1, $bulkId, PDO::PARAM_INT);
+            }
+        } else {
+            $stmt = $db->prepare(
+                "UPDATE chatbot_questions
+                 SET status = 'pending', is_active = TRUE, updated_by = ?
+                 WHERE status = 'dismissed' AND id IN ({$placeholders})"
+            );
+            $stmt->bindValue(1, $actorId, PDO::PARAM_INT);
+            foreach ($bulkIds as $index => $bulkId) {
+                $stmt->bindValue($index + 2, $bulkId, PDO::PARAM_INT);
+            }
+            foreach ($rows as $bulkRow) {
+                $log->log($actorId, 'chatbot_question_reopened', [
+                    'target_type' => 'chatbot_question',
+                    'target_id' => (int) $bulkRow['id'],
+                    'notes' => 'Dismissed question reopened to the pending queue.',
+                ]);
+            }
+        }
+        $stmt->execute();
+        $bulkCount = $stmt->rowCount();
+        if ($bulkCount !== count($bulkIds)) {
+            throw new RuntimeException('Bulk Answer Desk update affected an unexpected number of questions.');
+        }
+    } elseif ($action === 'purge_dismissed') {
+        $stmt = $db->prepare(
+            'DELETE FROM chatbot_questions WHERE ' . answerDeskPurgeCondition()
+        );
+        $stmt->bindValue(':days', $olderThanDays, PDO::PARAM_INT);
+        $stmt->execute();
+        $deletedCount = $stmt->rowCount();
+        $log->log($actorId, 'chatbot_dismissed_purged', [
+            'target_type' => 'chatbot_question',
+            'target_id' => null,
+            'notes' => 'Purged ' . $deletedCount . ' dismissed community questions.',
+        ]);
+    } elseif ($action === 'manual_add') {
         $questionId = 0;
         $stmt = $db->prepare(
             "INSERT INTO chatbot_questions
@@ -284,7 +434,7 @@ try {
         ]);
     } else {
         $current = $db->prepare(
-            'SELECT id, status, is_active, answer FROM chatbot_questions WHERE id = :id FOR UPDATE'
+            'SELECT id, question, status, is_active, answer FROM chatbot_questions WHERE id = :id FOR UPDATE'
         );
         $current->execute([':id' => $id]);
         $row = $current->fetch(PDO::FETCH_ASSOC);
@@ -294,7 +444,20 @@ try {
         }
         $questionId = (int) $row['id'];
 
-        if ($action === 'answer' || $action === 'edit_answer') {
+        if ($action === 'delete') {
+            if ($row['status'] !== 'dismissed') {
+                $db->rollBack();
+                answerDeskResponse('error', 'Only a dismissed question can be deleted.', [], 409);
+            }
+            $log->log($actorId, 'chatbot_question_deleted', [
+                'target_type' => 'chatbot_question',
+                'target_id' => $questionId,
+                'notes' => 'Dismissed community question permanently deleted: '
+                    . mb_strimwidth((string) $row['question'], 0, 120, '...', 'UTF-8'),
+            ]);
+            $stmt = $db->prepare('DELETE FROM chatbot_questions WHERE id = :id');
+            $stmt->execute([':id' => $questionId]);
+        } elseif ($action === 'answer' || $action === 'edit_answer') {
             $requiredStatus = $action === 'answer' ? 'pending' : 'answered';
             if ($row['status'] !== $requiredStatus || !answerDeskBool($row['is_active'])) {
                 $db->rollBack();
@@ -512,7 +675,14 @@ try {
         }
     }
 
-    answerDeskResponse('success', 'Answer Desk updated.', ['id' => $questionId]);
+    $responseData = ['id' => $questionId];
+    if ($deletedCount !== null) {
+        $responseData['deleted_count'] = $deletedCount;
+    }
+    if ($bulkCount !== null) {
+        $responseData[$action === 'bulk_delete' ? 'deleted_count' : 'reopened_count'] = $bulkCount;
+    }
+    answerDeskResponse('success', 'Answer Desk updated.', $responseData);
 } catch (Throwable $e) {
     if (isset($db) && $db instanceof PDO && $db->inTransaction()) {
         $db->rollBack();

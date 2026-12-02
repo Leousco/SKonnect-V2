@@ -19,6 +19,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let allCards = Array.from(feedGrid.querySelectorAll(".pub-feed-card"));
 
+    function updateTitleState(card) {
+      const titleEl = card.querySelector(".thread-title");
+      if (!titleEl || titleEl.clientHeight === 0) return;
+
+      const lineHeight = parseFloat(getComputedStyle(titleEl).lineHeight) || 20;
+      const lines = Math.round(titleEl.clientHeight / lineHeight);
+      card.classList.toggle("thread-title-two-lines", lines >= 2);
+    }
+
+    allCards.forEach((card) => {
+      const titleEl = card.querySelector(".thread-title");
+      if (!titleEl) return;
+
+      updateTitleState(card);
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => updateTitleState(card)).observe(titleEl);
+      }
+    });
+    document.fonts?.ready.then(() => allCards.forEach(updateTitleState));
+
     function filterCards() {
       const query = searchInput ? searchInput.value.toLowerCase().trim() : "";
       const category = categorySelect ? categorySelect.value : "all";

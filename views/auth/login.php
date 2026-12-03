@@ -117,7 +117,6 @@ if (!empty($_SESSION['user_id'])) {
                 <button type="submit" class="login-btn">Login</button>
 
                 <div class="form-footer">
-                    <a href="forgot_password.php" class="forgot-link">Forgot password?</a>
                     <p class="register-block">No account? <a href="register.php" class="register-link">Register</a></p>
                 </div>
             </form>

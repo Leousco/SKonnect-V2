@@ -6,24 +6,46 @@ window.addEventListener("pageshow", (event) => {
 });
 
 
+const TOAST_DURATION = 3500;
+
 function showToast(message, type = "error") {
   const existing = document.querySelector(".sk-toast");
   if (existing) existing.remove();
 
+  const title = type === "success" ? "Success" : "Error";
+  const icon  = type === "success" ? "✔" : "✕";
+
   const toast = document.createElement("div");
   toast.className = `sk-toast sk-toast--${type}`;
+  toast.style.setProperty("--sk-toast-duration", TOAST_DURATION + "ms");
+  toast.setAttribute("role", type === "success" ? "status" : "alert");
   toast.innerHTML = `
-    <span class="sk-toast__icon">${type === "success" ? "✔" : "✖"}</span>
-    <span class="sk-toast__msg">${message}</span>
+    <div class="sk-toast__body">
+      <span class="sk-toast__badge" aria-hidden="true">${icon}</span>
+      <div class="sk-toast__text">
+        <span class="sk-toast__title">${title}</span>
+        <span class="sk-toast__msg">${message}</span>
+      </div>
+      <button class="sk-toast__close" aria-label="Dismiss">&times;</button>
+    </div>
+    <div class="sk-toast__bar"></div>
   `;
-  document.body.appendChild(toast);
 
+  document.body.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add("sk-toast--show"));
 
-  setTimeout(() => {
-    toast.classList.remove("sk-toast--show");
-    toast.addEventListener("transitionend", () => toast.remove(), { once: true });
-  }, 3500);
+  toast.querySelector(".sk-toast__close").addEventListener("click", () => dismiss(toast));
+  toast.addEventListener("mouseenter", () => toast.classList.add("sk-toast--paused"));
+  toast.addEventListener("mouseleave", () => toast.classList.remove("sk-toast--paused"));
+
+  const timer = setTimeout(() => dismiss(toast), TOAST_DURATION);
+  toast._dismissTimer = timer;
+}
+
+function dismiss(toast) {
+  clearTimeout(toast._dismissTimer);
+  toast.classList.remove("sk-toast--show");
+  toast.addEventListener("transitionend", () => toast.remove(), { once: true });
 }
 
 

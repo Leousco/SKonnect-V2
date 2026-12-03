@@ -96,7 +96,7 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
 
   const email    = emailInput.value.trim();
-  const password = passwordInput.value.trim();
+  const password = passwordInput.value;
 
   if (!email || !password) {
     showToast("Please enter email and password.");

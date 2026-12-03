@@ -5,8 +5,9 @@ require_once __DIR__ . '/../services/EmailService.php';
 
 class AuthController {
 
-    private const OTP_MAX_ATTEMPTS = 5;
+    private const OTP_MAX_ATTEMPTS   = 5;
     private const OTP_RESEND_COOLDOWN = 60;
+    private const MIN_PASSWORD_LENGTH = 8;
 
     public function register() {
 
@@ -18,13 +19,21 @@ class AuthController {
 
         $required = ['first_name','last_name','gender','birth_date','email','password','confirm_password'];
         foreach ($required as $field) {
-            if (!isset($_POST[$field]) || empty(trim($_POST[$field]))) {
+            if (!isset($_POST[$field]) || trim((string) $_POST[$field]) === '') {
                 $this->respondJson('error', 'Missing required field: ' . $field, 400);
             }
         }
 
+        if (empty($_POST['agree_to_terms'])) {
+            $this->respondJson('error', 'You must accept the Data Privacy Policy.', 400);
+        }
+
         if ($_POST['password'] !== $_POST['confirm_password']) {
             $this->respondJson('error', 'Passwords do not match.', 400);
+        }
+
+        if (strlen($_POST['password']) < self::MIN_PASSWORD_LENGTH) {
+            $this->respondJson('error', 'Password must be at least 8 characters.', 400);
         }
 
         if (!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) {
@@ -39,13 +48,20 @@ class AuthController {
         $user->gender      = $_POST['gender'];
         $user->birth_date  = $_POST['birth_date'];
 
+        $birthParsed = DateTime::createFromFormat('Y-m-d', $user->birth_date);
+        if (!$birthParsed || $birthParsed->format('Y-m-d') !== $user->birth_date) {
+            $this->respondJson('error', 'Invalid birth date.', 400);
+        }
         try {
-            $birth = new DateTime($user->birth_date);
+            $birth = $birthParsed;
         } catch (Throwable $e) {
             $this->respondJson('error', 'Invalid birth date.', 400);
         }
-        $today = new DateTime();
-        $user->age = $today->diff($birth)->y;
+        $today = new DateTime('today', new DateTimeZone('Asia/Manila'));
+        if ($birth > $today) {
+            $this->respondJson('error', 'Invalid birth date.', 400);
+        }
+        $user->age = (new DateTime('today', new DateTimeZone('Asia/Manila')))->diff($birth)->y;
 
         $user->email    = trim($_POST['email']);
         $user->password = password_hash($_POST['password'], PASSWORD_DEFAULT);

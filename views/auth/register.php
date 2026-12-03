@@ -131,7 +131,7 @@ $emailDeliveryFailed = $showVerificationStep && isset($_GET['email_error']);
                     </div>
                     <div class="input-group">
                         <label for="birth_date">Birth Date <span class="req">*</span></label>
-                        <input type="date" id="birth_date" name="birth_date" class="input-field" autocomplete="off">
+                        <input type="date" id="birth_date" name="birth_date" class="input-field" autocomplete="off" max="<?= date('Y-m-d') ?>">
                     </div>
                     <div class="input-group">
                         <label>Age</label>

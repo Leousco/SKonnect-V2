@@ -31,6 +31,7 @@ function isStepComplete(step) {
       email.value.trim() &&
       email.validity.valid &&
       pw.value &&
+      pw.value.length >= 8 &&
       cpw.value &&
       pw.value === cpw.value &&
       privacy.checked
@@ -141,11 +142,19 @@ const submitBtn = document.getElementById("submitBtn");
 
 function checkMatch() {
   if (!cpw.value) {
-    pwMsg.textContent = "";
-    pwMsg.className   = "pw-match-msg";
-  } else if (pw.value === cpw.value) {
+    if (pw.value && pw.value.length < 8) {
+      pwMsg.textContent = "Password must be at least 8 characters";
+      pwMsg.className   = "pw-match-msg no-match";
+    } else {
+      pwMsg.textContent = "";
+      pwMsg.className   = "pw-match-msg";
+    }
+  } else if (pw.value === cpw.value && pw.value.length >= 8) {
     pwMsg.textContent = "✓ Passwords match";
     pwMsg.className   = "pw-match-msg match";
+  } else if (pw.value.length < 8) {
+    pwMsg.textContent = "Password must be at least 8 characters";
+    pwMsg.className   = "pw-match-msg no-match";
   } else {
     pwMsg.textContent = "✗ Passwords do not match";
     pwMsg.className   = "pw-match-msg no-match";

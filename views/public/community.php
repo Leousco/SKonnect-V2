@@ -45,6 +45,7 @@ $cat_labels = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SKonnect | Community Feed</title>
+    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../../styles/global.css">
     <link rel="stylesheet" href="../../styles/public/community.css">
     <link rel="stylesheet" href="../../styles/public/header.css">
@@ -58,16 +59,18 @@ $cat_labels = [
 
     <main class="community-feed-page">
 
-        <section class="feed-header">
-            <h1>Community Concerns &amp; Inquiries</h1>
-            <p>View and track concerns from all members of the SK community.</p>
+        <section class="feed-header card-animating" style="animation-delay:0ms;">
+            <div class="feed-header-text">
+                <h1>Community Concerns &amp; Discussions</h1>
+                <p>View and track concerns from all members of the SK community.</p>
+            </div>
             <button class="new-thread-btn" onclick="window.location.href='../auth/login.php'">
                 Post a Thread
             </button>
         </section>
 
         
-        <section class="community-controls">
+        <section class="community-controls card-animating" style="animation-delay:55ms;">
             <div class="community-search-wrap">
                 <svg xmlns="http://www.w3.org/2000/svg" class="community-search-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -163,6 +166,7 @@ $cat_labels = [
     <?php include __DIR__ . '/../../components/public/footer.php'; ?>
 
     <script src="../../scripts/pagination.js"></script>
+    <script src="../../scripts/public/main.js"></script>
     <script src="../../scripts/public/community.js"></script>
 
 </body>

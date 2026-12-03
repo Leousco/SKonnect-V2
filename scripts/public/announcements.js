@@ -8,6 +8,19 @@ window.addEventListener("pageshow", function (event) {
 
 document.addEventListener('DOMContentLoaded', () => {
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function revealCards(cards, baseDelay) {
+        if (reduceMotion) return;
+        const base = baseDelay || 0;
+        cards.forEach((card, i) => {
+            card.classList.remove('card-animating');
+            void card.offsetWidth;
+            card.style.animationDelay = (base + i * 55) + 'ms';
+            card.classList.add('card-animating');
+        });
+    }
+
     const searchInput    = document.getElementById('pub-search');
     const categorySelect = document.getElementById('pub-category');
     const sortSelect     = document.getElementById('pub-sort');
@@ -18,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextBtn        = document.getElementById('pub-next');
     const pagination     = document.querySelector('.pagination');
 
-    const CARDS_PER_PAGE = 6;
+    const CARDS_PER_PAGE = 9;
     let currentPage = 1;
     const allCards  = Array.from(document.querySelectorAll('.announcement-card'));
 
@@ -45,6 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return filtered;
     }
 
+    let isFirstLoad = true;
+
     function renderPage() {
         const visible    = getVisible();
         const total      = visible.length;
@@ -60,6 +75,9 @@ document.addEventListener('DOMContentLoaded', () => {
             grid.appendChild(card);
             card.style.display = '';
         });
+
+        revealCards(visible.slice(start, start + CARDS_PER_PAGE), isFirstLoad ? 110 : 0);
+        isFirstLoad = false;
 
         
         pageNumbersEl.innerHTML = '';

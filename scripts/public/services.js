@@ -6,6 +6,19 @@ window.addEventListener("pageshow", function (event) {
 
 document.addEventListener('DOMContentLoaded', () => {
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function revealCards(cards, baseDelay) {
+        if (reduceMotion) return;
+        const base = baseDelay || 0;
+        cards.forEach((card, i) => {
+            card.classList.remove('card-animating');
+            void card.offsetWidth;
+            card.style.animationDelay = (base + i * 55) + 'ms';
+            card.classList.add('card-animating');
+        });
+    }
+
     const searchInput  = document.getElementById('pub-svc-search');
     const catSelect    = document.getElementById('pub-svc-category');
     const typeSelect   = document.getElementById('pub-svc-type');
@@ -51,6 +64,8 @@ document.addEventListener('DOMContentLoaded', () => {
     mobileViewQuery.addEventListener('change', syncResponsiveView);
     window.addEventListener('resize', syncResponsiveView);
 
+    let isFirstLoad = true;
+
     function filterCards() {
         const query    = searchInput.value.toLowerCase().trim();
         const category = catSelect.value;
@@ -78,6 +93,9 @@ document.addEventListener('DOMContentLoaded', () => {
         cards.forEach(card => {
             card.style.display = pageCards.has(card) ? '' : 'none';
         });
+
+        revealCards([...pageCards], isFirstLoad ? 165 : 0);
+        isFirstLoad = false;
 
         if (noResults) noResults.style.display = matchingCards.length === 0 && cards.length > 0 ? 'flex' : 'none';
         if (svcCount) svcCount.textContent = `Showing ${matchingCards.length} service${matchingCards.length !== 1 ? 's' : ''}`;

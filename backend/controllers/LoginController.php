@@ -84,8 +84,8 @@ class LoginController {
                     ? 'A new verification code was sent to your email.'
                     : 'Your account is not verified, and we could not send a new code. Please use Resend Code or check your email settings.',
                 'redirect' => $sent
-                    ? '../../views/auth/verify_email.php'
-                    : '../../views/auth/verify_email.php?email_error=1',
+                    ? '../../views/auth/register.php?step=verify'
+                    : '../../views/auth/register.php?step=verify&email_error=1',
             ]);
             exit;
         }

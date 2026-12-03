@@ -31,6 +31,9 @@ class User {
     public $lockout_until;
     public $lockout_level;
 
+    public $otp_attempts;
+    public $otp_sent_at;
+
     public function __construct() {
         $database   = new Database();
         $this->conn = $database->getConnection();
@@ -39,10 +42,10 @@ class User {
     public function create() {
         $query = "INSERT INTO " . $this->table_name . "
                     (first_name, last_name, middle_name, gender, birth_date,
-                     age, email, password, role, otp_code, otp_expires, is_verified)
+                     age, email, password, role, otp_code, otp_expires, is_verified, otp_attempts)
                   VALUES
                     (:first_name, :last_name, :middle_name, :gender, :birth_date,
-                     :age, :email, :password, 'resident', :otp_code, :otp_expires, FALSE)";
+                     :age, :email, :password, 'resident', :otp_code, :otp_expires, FALSE, 0)";
 
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(":first_name",  $this->first_name);
@@ -64,6 +67,8 @@ class User {
     }
 
     public function verifyUser() {
+        if (!preg_match('/^\d{6}$/', (string) $this->otp_code)) return false;
+
         $query = "SELECT otp_code, otp_expires FROM " . $this->table_name . "
                   WHERE email = :email AND is_verified = FALSE LIMIT 1";
         $stmt = $this->conn->prepare($query);
@@ -72,14 +77,15 @@ class User {
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$row) return false;
-        if ($row['otp_code'] != $this->otp_code) return false;
+        if (!hash_equals((string) $row['otp_code'], (string) $this->otp_code)) return false;
         if (strtotime($row['otp_expires']) < time()) return false;
 
         $update = "UPDATE " . $this->table_name . "
-                   SET is_verified = TRUE,
-                       verified_at = NOW(),
-                       otp_code    = NULL,
-                       otp_expires = NULL
+                   SET is_verified  = TRUE,
+                       verified_at  = NOW(),
+                       otp_code     = NULL,
+                       otp_expires  = NULL,
+                       otp_attempts = 0
                    WHERE email = :email";
         $stmt2 = $this->conn->prepare($update);
         $stmt2->bindParam(":email", $this->email);
@@ -144,8 +150,9 @@ class User {
 
     public function updateOTP() {
         $query = "UPDATE " . $this->table_name . "
-                  SET otp_code    = :otp_code,
-                      otp_expires = :otp_expires
+                  SET otp_code     = :otp_code,
+                      otp_expires  = :otp_expires,
+                      otp_attempts = 0
                   WHERE email = :email AND is_verified = FALSE";
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(":otp_code",    $this->otp_code);
@@ -164,7 +171,8 @@ class User {
                       age = :age,
                       password = :password,
                       otp_code = :otp_code,
-                      otp_expires = :otp_expires
+                      otp_expires = :otp_expires,
+                      otp_attempts = 0
                   WHERE email = :email AND is_verified = FALSE";
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(":first_name",  $this->first_name);
@@ -197,6 +205,30 @@ class User {
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(":email", $this->email);
         return $stmt->execute();
+    }
+
+    public function incrementOtpAttempts() {
+        $query = "UPDATE " . $this->table_name . "
+                  SET otp_attempts = otp_attempts + 1
+                  WHERE email = :email AND is_verified = FALSE";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(":email", $this->email);
+        return $stmt->execute();
+    }
+
+    public function markOtpSent() {
+        $query = "UPDATE " . $this->table_name . "
+                  SET otp_sent_at = NOW()
+                  WHERE email = :email AND is_verified = FALSE";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(":email", $this->email);
+        return $stmt->execute();
+    }
+
+    // Returns seconds since otp_sent_at, or null if never sent.
+    public function secondsSinceOtpSent(): ?int {
+        if ($this->otp_sent_at === null) return null;
+        return max(0, time() - strtotime($this->otp_sent_at));
     }
 
     public function updateLockoutState() {
@@ -237,6 +269,8 @@ class User {
         $this->login_attempts   = (int) $row['login_attempts'];
         $this->lockout_until    = $row['lockout_until'];
         $this->lockout_level    = (int) $row['lockout_level'];
+        $this->otp_attempts     = (int) ($row['otp_attempts'] ?? 0);
+        $this->otp_sent_at      = $row['otp_sent_at'] ?? null;
     }
 
     private function _toBool($value): bool {

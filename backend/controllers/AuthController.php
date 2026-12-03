@@ -5,7 +5,8 @@ require_once __DIR__ . '/../services/EmailService.php';
 
 class AuthController {
 
-    
+    private const OTP_MAX_ATTEMPTS = 5;
+    private const OTP_RESEND_COOLDOWN = 60;
 
     public function register() {
 
@@ -106,7 +107,7 @@ class AuthController {
         $email = $_SESSION['verify_email'];
         $otp   = $_POST['otp'] ?? null;
 
-        if (!$otp || strlen($otp) != 6) {
+        if (!$otp || !preg_match('/^\d{6}$/', $otp)) {
             echo json_encode([
                 "status" => "error",
                 "message" => "Please enter a valid 6-digit OTP."
@@ -120,6 +121,12 @@ class AuthController {
             echo json_encode(["status" => "error", "message" => "This verification request is no longer valid. Please register again."]);
             exit();
         }
+
+        if ($user->otp_attempts >= self::OTP_MAX_ATTEMPTS) {
+            echo json_encode(["status" => "error", "message" => "Too many incorrect attempts. Please request a new code."]);
+            exit();
+        }
+
         $user->otp_code = $otp;
 
         if ($user->verifyUser()) {
@@ -130,6 +137,7 @@ class AuthController {
                 "message" => "Email verified successfully."
             ]);
         } else {
+            $user->incrementOtpAttempts();
             echo json_encode([
                 "status" => "error",
                 "message" => "Invalid or expired OTP."

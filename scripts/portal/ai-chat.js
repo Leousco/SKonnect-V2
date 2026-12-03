@@ -12,11 +12,14 @@
     if (!root || !button || !panel || !closeButton || !input || !form || !messagesElement || !welcome || !sendButton) return;
 
     const endpoint = root.dataset.endpoint || '../../routes/ai.php';
+    const answerEndpoint = root.dataset.answerEndpoint || '../../routes/chatbot_answer.php';
     const flagEndpoint = root.dataset.flagEndpoint || '../../routes/chatbot_answer_flag.php';
     const fallbackError = 'Sorry, I couldn’t reach Kaya. Please try again.';
     const MAX_HISTORY_TURNS = 8;
     const MAX_HISTORY_CHARS = 1000;
     const conversation = [];
+    const loadedAnswerIds = new Set();
+    const loadingAnswerIds = new Set();
     let pending = false;
     let closeTimer = null;
 
@@ -348,4 +351,82 @@
         scrollToLatest();
         input.focus();
     });
+
+    async function openAnsweredQuestion(questionId) {
+        setOpen(true);
+        if (loadedAnswerIds.has(questionId) || loadingAnswerIds.has(questionId)) {
+            scrollToLatest();
+            input.focus();
+            return;
+        }
+
+        loadingAnswerIds.add(questionId);
+        welcome.hidden = true;
+        setPending(true);
+        const loading = appendMessage({ role: 'assistant', content: 'Loading your answer…', typing: true });
+
+        try {
+            const response = await fetch(
+                `${answerEndpoint}?question_id=${encodeURIComponent(questionId)}`,
+                { credentials: 'same-origin', headers: { Accept: 'application/json' } }
+            );
+            const data = await response.json().catch(() => null);
+            if (!response.ok || !data || !data.success
+                || typeof data.question !== 'string'
+                || typeof data.answer !== 'string'
+                || !Number.isSafeInteger(Number(data.question_id))
+            ) {
+                throw new Error(data && typeof data.message === 'string'
+                    ? data.message
+                    : 'Could not load the approved answer. Try asking Kaya again.');
+            }
+
+            loadedAnswerIds.add(questionId);
+            loading.remove();
+            appendMessage({ role: 'user', content: data.question });
+            rememberTurn('user', data.question);
+            appendMessage({
+                role: 'assistant',
+                content: data.answer,
+                faqIds: [Number(data.question_id)],
+            });
+            rememberTurn('assistant', data.answer);
+        } catch (error) {
+            loading.remove();
+            const message = error instanceof Error
+                ? error.message
+                : 'Could not load the approved answer. Try asking Kaya again.';
+            const errorMessage = appendMessage({ role: 'assistant', content: message });
+            if (message.includes('session has expired')) {
+                appendLoginLink(errorMessage.querySelector('.ai-chat-content'));
+            }
+            console.error('Unable to load the approved Kaya answer.', error);
+        } finally {
+            loadingAnswerIds.delete(questionId);
+            setPending(false);
+            scrollToLatest();
+            input.focus();
+        }
+    }
+
+    window.addEventListener('skonnect:open-chat-answer', (event) => {
+        const questionId = Number(event.detail?.questionId);
+        if (!Number.isSafeInteger(questionId) || questionId < 1) return;
+        openAnsweredQuestion(questionId);
+    });
+
+    const answeredQuestionId = new URLSearchParams(window.location.search)
+        .get('chatbot_question_id');
+    if (answeredQuestionId && /^[1-9]\d*$/.test(answeredQuestionId)
+        && Number.isSafeInteger(Number(answeredQuestionId))
+    ) {
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.delete('chatbot_question_id');
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
+        );
+        openAnsweredQuestion(Number(answeredQuestionId));
+    }
 })();

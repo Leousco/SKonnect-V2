@@ -121,13 +121,21 @@
         const html = items.slice(0, MAX_PREVIEW).map(n => {
             const isUnread    = n.is_read == 0;
             const isOfficial  = n.is_official == 1;
-            const linkAttr    = n.link ? `href="${encodeURI(n.link)}"` : '';
-            const Tag         = n.link ? 'a' : 'div';
+            const questionId  = String(n.ref_id || '');
+            const answeredQuestion = n.type === 'chatbot_answer'
+                && n.ref_type === 'chatbot_question'
+                && /^[1-9]\d*$/.test(questionId);
+            const link         = answeredQuestion
+                ? `dashboard.php?chatbot_question_id=${questionId}`
+                : n.link;
+            const linkAttr     = link ? `href="${escapeHtml(encodeURI(link))}"` : '';
+            const Tag          = link ? 'a' : 'div';
             const officialCls = isOfficial ? ' notif-item--official' : '';
 
             return `
             <li class="notif-item${isUnread ? ' unread' : ''}${officialCls}"
-                role="listitem" data-id="${n.id}">
+                role="listitem" data-id="${n.id}"
+                data-chatbot-question-id="${answeredQuestion ? questionId : ''}">
                 <${Tag} class="notif-item-inner" ${linkAttr}>
                     <span class="notif-icon-wrap${isOfficial ? ' notif-icon-wrap--official' : ''}">
                         ${typeIcon(n.type, isOfficial)}
@@ -150,6 +158,25 @@
         list.querySelectorAll('.notif-item[data-id]').forEach(function (item) {
             item.addEventListener('click', function (event) {
                 const id = parseInt(item.dataset.id, 10);
+                const questionId = item.dataset.chatbotQuestionId;
+                if (questionId) {
+                    event.preventDefault();
+                    const openAnswer = function () {
+                        closeDropdown();
+                        window.dispatchEvent(new CustomEvent('skonnect:open-chat-answer', {
+                            detail: { questionId },
+                        }));
+                    };
+                    if (item.classList.contains('unread')) {
+                        markRead(id, item)
+                            .catch(function (error) { console.error(error); })
+                            .finally(openAnswer);
+                    } else {
+                        openAnswer();
+                    }
+                    return;
+                }
+
                 const link = item.querySelector('a[href]');
                 if (link && item.classList.contains('unread')) {
                     event.preventDefault();

@@ -666,7 +666,7 @@ try {
                     'An SK official answered your question: ' . $snippet,
                     'chatbot_question',
                     $questionId,
-                    'dashboard.php',
+                    'dashboard.php?chatbot_question_id=' . $questionId,
                     1
                 );
             } catch (Throwable $e) {

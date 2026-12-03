@@ -593,7 +593,7 @@
     position: absolute;
     z-index: 2;
     left: 50%;
-    bottom: 7px;
+    bottom: 14px;
     display: flex;
     width: max-content;
     align-items: center;

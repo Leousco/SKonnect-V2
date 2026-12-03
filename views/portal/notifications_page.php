@@ -143,7 +143,19 @@ function getTypeCfg(array $typeMap, string $type, string $title): array {
                     $preview     = htmlspecialchars(mb_strimwidth($notif['message'], 0, 130, '…'), ENT_QUOTES);
                     $timeIso     = htmlspecialchars($notif['created_at']);
                     $timeDisplay = date('M j, Y · g:i A', strtotime($notif['created_at']));
-                    $link        = htmlspecialchars($notif['link'] ?? '', ENT_QUOTES);
+                    $linkValue   = $notif['link'] ?? '';
+                    $chatbotQuestionId = '';
+                    $questionId  = filter_var($notif['ref_id'] ?? null, FILTER_VALIDATE_INT, [
+                        'options' => ['min_range' => 1],
+                    ]);
+                    if ($type === 'chatbot_answer'
+                        && ($notif['ref_type'] ?? '') === 'chatbot_question'
+                        && $questionId !== false
+                    ) {
+                        $chatbotQuestionId = (string) (int) $questionId;
+                        $linkValue = 'dashboard.php?chatbot_question_id=' . $chatbotQuestionId;
+                    }
+                    $link        = htmlspecialchars($linkValue, ENT_QUOTES, 'UTF-8');
                     $rowClass    = 'notif-item-row' . ($isUnread ? ' notif-unread' : '');
                 ?>
                 <div class="<?= $rowClass ?>"
@@ -152,6 +164,7 @@ function getTypeCfg(array $typeMap, string $type, string $title): array {
                      data-title="<?= $titleSafe ?>"
                      data-body="<?= $messageSafe ?>"
                      data-time="<?= $timeIso ?>"
+                     data-chatbot-question-id="<?= $chatbotQuestionId ?>"
                      data-link="<?= $link ?>">
 
                     <div class="notif-type-indicator <?= $cfg['ind'] ?>"></div>

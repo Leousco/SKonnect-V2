@@ -148,7 +148,7 @@ Completed:
 - [x] Empty fields like threads, reports, etc. show either two "no record yet" messages or misaligned (not centered) text.
 - [x] Inconsistent toast design across all user views.
 - [x] Make the notifications on admin users (officer, moderator, admin) a modal.
-- [ ] Notifications 'unread' status look on each entry
+- [x] Notifications 'unread' status look on each entry
 - [ ] Update public panel footer
 - [ ] Make a 404 page (optional)
 
@@ -248,7 +248,7 @@ Completed:
 
 ### Deployment Issues (Render)
 
-- [ ] Complete and fix deployment before presentation
+- [x] Complete and fix deployment before presentation
 - [x] officer_services.php - cannot deactivate/activate a service
 - [x] mod_feed.php - meta data for each card are two-lines (truncate the author name)
 - [x] admin_threads.php - thread images (similar issue from mod panel) 

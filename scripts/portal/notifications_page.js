@@ -234,6 +234,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = e.target.closest('.notif-item-row');
         if (!row || e.target.closest('.notif-action-btn')) return;
 
+        if (row.dataset.chatbotQuestionId) {
+            e.preventDefault();
+            markAsRead(row)
+                .catch(error => console.error(error))
+                .finally(() => {
+                    window.dispatchEvent(new CustomEvent('skonnect:open-chat-answer', {
+                        detail: { questionId: row.dataset.chatbotQuestionId },
+                    }));
+                });
+            return;
+        }
+
         const link = e.target.closest('.notif-link');
         if (link) {
             e.preventDefault();

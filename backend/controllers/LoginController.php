@@ -78,6 +78,8 @@ class LoginController {
             $sent = $user->updateOTP()
                 && (new EmailService())->sendOTP($user->email, $otp, (string) $user->first_name);
 
+            if ($sent) $user->markOtpSent();
+
             echo json_encode([
                 'status'   => 'unverified',
                 'message'  => $sent

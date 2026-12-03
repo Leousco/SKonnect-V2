@@ -75,10 +75,12 @@ class AuthController {
             $this->respondJson(
                 'error',
                 "We couldn't send the verification code. Use Resend Code to try again.",
-                502,
+                200,
                 ['verification_pending' => true]
             );
         }
+
+        $user->markOtpSent();
 
         $this->respondJson(
             'success',
@@ -173,6 +175,13 @@ class AuthController {
             exit();
         }
 
+        $elapsed = $user->secondsSinceOtpSent();
+        if ($elapsed !== null && $elapsed < self::OTP_RESEND_COOLDOWN) {
+            $wait = self::OTP_RESEND_COOLDOWN - $elapsed;
+            echo json_encode(["status" => "error", "message" => "Please wait {$wait} seconds before requesting another code.", "retry_after" => $wait]);
+            exit();
+        }
+
         $otp = random_int(100000, 999999);
         $user->otp_code = $otp;
         $user->otp_expires = date("Y-m-d H:i:s", strtotime("+10 minutes"));
@@ -186,6 +195,8 @@ class AuthController {
             echo json_encode(["status" => "error", "message" => "Email delivery failed. Check the mail settings and try again."]);
             exit();
         }
+
+        $user->markOtpSent();
 
         echo json_encode([
             "status" => "success",

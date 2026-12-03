@@ -383,7 +383,11 @@ resendBtn.addEventListener("click", () => {
       } else {
         otpMsg.textContent = data.message || "Failed to resend the code. Try again.";
         otpMsg.className = "otp-status-msg";
-        resendBtn.disabled = false;
+        if (data.retry_after) {
+          startResendCountdown(data.retry_after);
+        } else {
+          resendBtn.disabled = false;
+        }
       }
     })
     .catch(() => {

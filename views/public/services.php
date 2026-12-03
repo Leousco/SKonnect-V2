@@ -28,6 +28,7 @@ if (!empty($_SESSION['user_id'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SKonnect | Services</title>
+    <script>document.documentElement.classList.add('js');</script>
 
     <link rel="stylesheet" href="../../styles/global.css">
     <link rel="stylesheet" href="../../styles/public/services.css">
@@ -91,7 +92,7 @@ if (!empty($_SESSION['user_id'])) {
     <main class="services-page">
 
         
-        <section class="services-header">
+        <section class="services-header card-animating" style="animation-delay:0ms;">
             <div class="services-header-inner">
                 <div class="services-header-text">
                     <h1>Community Services</h1>
@@ -107,7 +108,7 @@ if (!empty($_SESSION['user_id'])) {
         </section>
 
         
-        <section class="pub-how-it-works">
+        <section class="pub-how-it-works card-animating" style="animation-delay:55ms;">
             <div class="pub-steps">
                 <div class="pub-step">
                     <div class="pub-step-num">1</div>
@@ -144,7 +145,7 @@ if (!empty($_SESSION['user_id'])) {
         </section>
 
         
-        <section class="pub-controls">
+        <section class="pub-controls card-animating" style="animation-delay:110ms;">
             <div class="pub-controls-left">
                 <div class="pub-search-wrap">
                     <svg xmlns="http://www.w3.org/2000/svg" class="pub-search-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">

@@ -5,11 +5,11 @@
                 <img src="../../assets/img/loger.jpg" alt="SKonnect logo">
                 <span>SKonnect</span>
             </a>
-            <p>Barangay Sauyo's official youth<br class="footer-brand-break"> transparency platform.</p>
+            <p>Barangay Sauyo's official youth transparency platform, run by the Sangguniang Kabataan.</p>
         </div>
 
         <nav class="footer-section" aria-label="Quick links">
-            <h2>Quick Links</h2>
+            <h2>Quick links</h2>
             <a href="main.php">Home</a>
             <a href="announcements.php">Announcements</a>
             <a href="services.php">Services</a>
@@ -17,7 +17,7 @@
         </nav>
 
         <nav class="footer-section" aria-label="Help and information">
-            <h2>Help &amp; Information</h2>
+            <h2>Help and information</h2>
             <a href="../portal/my_requests_page.php">My Requests</a>
             <a href="#">FAQs</a>
             <a href="privacy_policy.php">Data Privacy</a>
@@ -25,10 +25,10 @@
         </nav>
 
         <div class="footer-section footer-contact">
-            <h2>Contact Us</h2>
+            <h2>Contact us</h2>
             <a href="#" class="footer-contact-item">
                 <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                <span>Barangay Sauyo, Quezon City</span>
+                <span>Barangay Sauyo Hall, Quezon City</span>
             </a>
             <a href="mailto:sksauyo@gmail.com" class="footer-contact-item">
                 <i class="fa-solid fa-envelope" aria-hidden="true"></i>
@@ -42,6 +42,7 @@
     </div>
 
     <div class="footer-bottom">
-        <p>&copy; <?= date('Y') ?> SKonnect. All rights reserved. </p>
+        <p>&copy; <?= date('Y') ?> SKonnect. All rights reserved.</p>
+        <p class="footer-bottom-meta">Sangguniang Kabataan, Barangay Sauyo, Quezon City</p>
     </div>
 </footer>

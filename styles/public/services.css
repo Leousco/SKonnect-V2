@@ -8,7 +8,7 @@ body::-webkit-scrollbar {
 
 .services-page {
     padding: 0 0 80px;
-    background: var(--bg, #f0f4f8);
+    background: var(--pub-cream, #f7f5ef);
     min-height: 100vh;
 }
 
@@ -29,11 +29,10 @@ body::-webkit-scrollbar {
 }
 
 .services-header-text h1 {
-    font-size: 30px;
-    font-weight: 700;
-    color: var(--navy, #0f2545);
-    margin-bottom: 4px;
-    letter-spacing: -0.3px;
+margin: 0;
+  color: var(--pub-ink, #111f3d);
+  font-family: var(--pub-display, "DM Serif Display", Georgia, serif);
+  font-weight: 400;
 }
 
 .services-header-text p {
@@ -51,7 +50,7 @@ body::-webkit-scrollbar {
     font-size: 13px;
     font-weight: 600;
     color: #ffffff;
-    background: #1e5fa8;
+    background: var(--pub-ink, #111f3d);
     padding: 10px 18px;
     border-radius: 8px;
     text-decoration: none;

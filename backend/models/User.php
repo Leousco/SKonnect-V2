@@ -154,6 +154,32 @@ class User {
         return $stmt->execute();
     }
 
+    public function updatePendingRegistration() {
+        $query = "UPDATE " . $this->table_name . "
+                  SET first_name = :first_name,
+                      last_name = :last_name,
+                      middle_name = :middle_name,
+                      gender = :gender,
+                      birth_date = :birth_date,
+                      age = :age,
+                      password = :password,
+                      otp_code = :otp_code,
+                      otp_expires = :otp_expires
+                  WHERE email = :email AND is_verified = FALSE";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(":first_name",  $this->first_name);
+        $stmt->bindParam(":last_name",   $this->last_name);
+        $stmt->bindParam(":middle_name", $this->middle_name);
+        $stmt->bindParam(":gender",      $this->gender);
+        $stmt->bindParam(":birth_date",  $this->birth_date);
+        $stmt->bindParam(":age",         $this->age);
+        $stmt->bindParam(":password",    $this->password);
+        $stmt->bindParam(":otp_code",    $this->otp_code);
+        $stmt->bindParam(":otp_expires", $this->otp_expires);
+        $stmt->bindParam(":email",       $this->email);
+        return $stmt->execute();
+    }
+
     public function updateRole() {
         $allowed = ['resident', 'moderator', 'sk_officer', 'admin'];
         if (!in_array($this->role, $allowed)) return false;

@@ -10,7 +10,7 @@ class AuthController {
     public function register() {
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            die("Invalid request method.");
+            $this->respondJson('error', 'Invalid request method.', 405);
         }
 
         if (session_status() === PHP_SESSION_NONE) session_start();
@@ -18,16 +18,16 @@ class AuthController {
         $required = ['first_name','last_name','gender','birth_date','email','password','confirm_password'];
         foreach ($required as $field) {
             if (!isset($_POST[$field]) || empty(trim($_POST[$field]))) {
-                die("Missing required field: " . $field);
+                $this->respondJson('error', 'Missing required field: ' . $field, 400);
             }
         }
 
         if ($_POST['password'] !== $_POST['confirm_password']) {
-            die("Passwords do not match.");
+            $this->respondJson('error', 'Passwords do not match.', 400);
         }
 
         if (!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) {
-            die("Invalid email address.");
+            $this->respondJson('error', 'Invalid email address.', 400);
         }
 
         $user = new User();
@@ -41,7 +41,7 @@ class AuthController {
         try {
             $birth = new DateTime($user->birth_date);
         } catch (Throwable $e) {
-            die("Invalid birth date.");
+            $this->respondJson('error', 'Invalid birth date.', 400);
         }
         $today = new DateTime();
         $user->age = $today->diff($birth)->y;
@@ -51,7 +51,7 @@ class AuthController {
 
         $emailCheck = $user->emailExists();
         if ($emailCheck['exists'] && $emailCheck['is_verified'] == 1) {
-            die("Email already registered and verified.");
+            $this->respondJson('error', 'Email already registered and verified.', 409);
         }
 
         $otp = random_int(100000, 999999);
@@ -59,26 +59,32 @@ class AuthController {
         $user->otp_expires = date("Y-m-d H:i:s", strtotime("+10 minutes"));
 
         if ($emailCheck['exists'] && $emailCheck['is_verified'] == 0) {
-            if (!$user->updateOTP()) {
-                die("Unable to prepare email verification. Please try again.");
+            if (!$user->updatePendingRegistration()) {
+                $this->respondJson('error', 'Unable to prepare email verification. Please try again.', 500);
             }
         } else {
             if (!$user->create()) {
-                die("Unable to create your account. Please try again.");
+                $this->respondJson('error', 'Unable to create your account. Please try again.', 500);
             }
         }
 
+        $_SESSION['verify_email'] = $user->email;
         $emailService = new EmailService();
         if (!$emailService->sendOTP($user->email, (string)$otp, (string)$user->first_name)) {
-            $_SESSION['verify_email'] = $user->email;
-            header("Location: ../../views/auth/verify_email.php?email_error=1");
-            exit();
+            $this->respondJson(
+                'error',
+                "We couldn't send the verification code. Use Resend Code to try again.",
+                502,
+                ['verification_pending' => true]
+            );
         }
 
-        $_SESSION['verify_email'] = $user->email;
-
-        header("Location: ../../views/auth/verify_email.php");
-        exit();
+        $this->respondJson(
+            'success',
+            'A verification code has been sent to your email.',
+            200,
+            ['verification_pending' => true]
+        );
     }
 
     
@@ -178,6 +184,16 @@ class AuthController {
             "message" => "A new OTP has been sent to your email."
         ]);
 
+        exit();
+    }
+
+    private function respondJson(string $status, string $message, int $httpStatus = 200, array $extra = []): void {
+        http_response_code($httpStatus);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array_merge([
+            'status' => $status,
+            'message' => $message,
+        ], $extra));
         exit();
     }
 }

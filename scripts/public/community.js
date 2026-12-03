@@ -7,6 +7,19 @@ window.addEventListener("pageshow", function (event) {
 
 
 document.addEventListener("DOMContentLoaded", () => {
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function revealCards(cards, baseDelay) {
+    if (reduceMotion) return;
+    const base = baseDelay || 0;
+    cards.forEach((card, i) => {
+      card.classList.remove('card-animating');
+      void card.offsetWidth;
+      card.style.animationDelay = (base + i * 55) + 'ms';
+      card.classList.add('card-animating');
+    });
+  }
   const feedGrid = document.getElementById("pub-feed-grid");
   if (feedGrid) initFeed();
 
@@ -149,19 +162,23 @@ document.addEventListener("DOMContentLoaded", () => {
       if (nextBtn) nextBtn.disabled = currentPage === totalPages;
     }
 
+    let isFirstLoad = true;
+
     function applyPage() {
       const filtered = getFilteredCards();
       currentPage = Math.min(currentPage, getTotalPages());
       const start = (currentPage - 1) * CARDS_PER_PAGE;
+      const visibleCards = [];
 
       allCards.forEach((card) => {
         const idx = filtered.indexOf(card);
-        card.style.display =
-          idx !== -1 && idx >= start && idx < start + CARDS_PER_PAGE
-            ? ""
-            : "none";
+        const show = idx !== -1 && idx >= start && idx < start + CARDS_PER_PAGE;
+        card.style.display = show ? "" : "none";
+        if (show) visibleCards.push(card);
       });
 
+      revealCards(visibleCards, isFirstLoad ? 110 : 0);
+      isFirstLoad = false;
       renderPagination();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }

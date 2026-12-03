@@ -1,6 +1,35 @@
 @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&family=Source+Serif+4:wght@400;600;700&display=swap");
 @import url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css");
+
+/* Scroll reveal — available on all pages */
+.js .reveal {
+  opacity: 0;
+  transform: translate3d(var(--reveal-x, 0), var(--reveal-y, 24px), 0);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.reveal-left  { --reveal-x: -20px; --reveal-y: 0; }
+.reveal-right { --reveal-x:  20px; --reveal-y: 0; }
+
+/* Card slide-in — triggered by JS setting animation-delay per card */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.card-animating {
+  animation: card-in 0.45s ease both;
+}
 
 :root {
   --primary-blue: #1e3a8a;
@@ -47,6 +76,24 @@
   --radius: 10px;
   --shadow: 0 2px 12px rgba(15, 37, 69, 0.08);
   --shadow-md: 0 4px 24px rgba(15, 37, 69, 0.12);
+
+  /* Public site palette */
+  --pub-cream: #f7f5ef;
+  --pub-cream-deep: #f1eee5;
+  --pub-surface: #fbfaf6;
+  --pub-navy: #0d1f45;
+  --pub-navy-800: #142a58;
+  --pub-navy-700: #1a3469;
+  --pub-cta: #17346f;
+  --pub-gold: #f2c418;
+  --pub-gold-hover: #ffd633;
+  --pub-ink: #111f3d;
+  --pub-body: #3f4b60;
+  --pub-muted: #616a7a;
+  --pub-line: #e4e0d5;
+  --pub-display: "DM Serif Display", Georgia, serif;
+  --pub-sans: "DM Sans", Arial, sans-serif;
+  --pub-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
 }
 
 *,
@@ -58,8 +105,13 @@
 }
 
 html {
+  scrollbar-width: none;        
+  -ms-overflow-style: none;     
   scroll-behavior: smooth;
-  scrollbar-gutter: stable;
+}
+
+html::-webkit-scrollbar {
+  display: none;              
 }
 
 ::-webkit-scrollbar {

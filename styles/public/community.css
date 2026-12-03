@@ -8,34 +8,39 @@ body {
 
 .community-feed-page {
   padding: clamp(32px, 4.4vw, 60px) clamp(16px, 8%, 120px) 80px;
-  background: var(--bg);
+  background: var(--pub-cream, #f7f5ef);
   min-height: 100vh;
 }
 
 
 .feed-header {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
   margin-bottom: 36px;
 }
+.feed-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .feed-header h1 {
-  font-family: "Poppins", sans-serif;
-  font-size: clamp(24px, 2.35vw, 32px);
-  font-weight: bold;
-  color: var(--text-primary);
-  margin-bottom: 10px;
-  letter-spacing: -0.5px;
-  line-height: 1.2;
+  margin: 0;
+  color: var(--pub-ink, #111f3d);
+  font-family: var(--pub-display, "DM Serif Display", Georgia, serif);
+  font-weight: 400;
 }
 .feed-header p {
   font-size: 15px;
   color: var(--text-secondary);
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 .new-thread-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--accent);
+  background: var(--pub-ink, #111f3d);
   color: white;
   border: none;
   border-radius: var(--radius-sm);
@@ -52,7 +57,7 @@ body {
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
 }
 .new-thread-btn:hover {
-  background: var(--accent-hover);
+  background: #0f4a8a;
   transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.38);
 }
@@ -431,6 +436,9 @@ body {
 @media (max-width: 900px) {
   .community-feed-page {
     padding: 40px 5%;
+  }
+  .feed-header {
+    flex-wrap: wrap;
   }
   .feed-header h1 {
     font-size: 28px;

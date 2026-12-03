@@ -18,7 +18,7 @@ body::-webkit-scrollbar {
 
 .pub-av-page {
   padding: 32px 8% 60px;
-  background: #f4f6f9;
+  background: var(--pub-cream, #f7f5ef);
   min-height: 100vh;
 }
 

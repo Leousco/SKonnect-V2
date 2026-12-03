@@ -1,25 +1,82 @@
-
+// ── Toast ────────────────────────────────────────────────────
 function showToast(message, type = "error") {
   const existing = document.querySelector(".sk-toast");
   if (existing) existing.remove();
-
   const toast = document.createElement("div");
   toast.className = `sk-toast sk-toast--${type}`;
-  toast.innerHTML = `
-    <span class="sk-toast__icon">${type === "success" ? "✔" : "✖"}</span>
-    <span class="sk-toast__msg">${message}</span>
-  `;
+  toast.innerHTML = `<span class="sk-toast__icon">${type === "success" ? "✔" : "✖"}</span><span class="sk-toast__msg">${message}</span>`;
   document.body.appendChild(toast);
-
   requestAnimationFrame(() => toast.classList.add("sk-toast--show"));
-
   setTimeout(() => {
     toast.classList.remove("sk-toast--show");
     toast.addEventListener("transitionend", () => toast.remove(), { once: true });
   }, 3500);
 }
 
+// ── Step indicator ───────────────────────────────────────────
+let activeStep = 1;
 
+function isStepComplete(step) {
+  if (step === 1) {
+    const firstName = document.getElementById("first_name").value.trim();
+    const lastName = document.getElementById("last_name").value.trim();
+    const gender = document.getElementById("gender").value;
+    const birthDate = document.getElementById("birth_date").value;
+    return Boolean(firstName && lastName && gender && birthDate);
+  }
+
+  if (step === 2) {
+    const email = document.getElementById("email");
+    return Boolean(
+      email.value.trim() &&
+      email.validity.valid &&
+      pw.value &&
+      cpw.value &&
+      pw.value === cpw.value &&
+      privacy.checked
+    );
+  }
+
+  return false;
+}
+
+function setStep(n) {
+  activeStep = n;
+  [1, 2, 3].forEach(i => {
+    const el = document.getElementById("step-dot-" + i);
+    if (!el) return;
+    el.classList.remove("active", "done");
+    const complete = isStepComplete(i);
+    el.disabled = i >= n || !complete;
+    if (i < n && complete) el.classList.add("done");
+    else if (i === n) el.classList.add("active");
+
+    if (i === n) el.setAttribute("aria-current", "step");
+    else el.removeAttribute("aria-current");
+  });
+}
+
+// ── Tab switching ────────────────────────────────────────────
+function showTab(n) {
+  [1, 2, 3].forEach(i => {
+    const tab = document.getElementById("tab" + i);
+    if (tab) tab.hidden = (i !== n);
+  });
+  const pageUrl = new URL(window.location.href);
+  if (n === 3) pageUrl.searchParams.set("step", "verify");
+  else pageUrl.searchParams.delete("step");
+  window.history.replaceState(null, "", pageUrl);
+  setStep(n);
+}
+
+document.querySelectorAll(".reg-step").forEach(button => {
+  button.addEventListener("click", () => {
+    const targetStep = Number(button.dataset.step);
+    if (!button.disabled && targetStep < activeStep) showTab(targetStep);
+  });
+});
+
+// ── Tab 1: Personal info ─────────────────────────────────────
 const birthInput = document.getElementById("birth_date");
 const ageValue   = document.getElementById("ageValue");
 const ageUnit    = document.getElementById("ageUnit");
@@ -28,33 +85,89 @@ const ageHidden  = document.getElementById("age");
 birthInput.addEventListener("change", function () {
   const today = new Date();
   const birth = new Date(this.value);
-
   if (isNaN(birth)) {
     ageValue.textContent = "—";
     ageUnit.textContent  = "";
     ageHidden.value      = "";
-    checkFormReady();
-    return;
-  }
-
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
-
-  if (age >= 0) {
-    ageValue.textContent = age;
-    ageUnit.textContent  = age === 1 ? "yr old" : "yrs old";
-    ageHidden.value      = age;
   } else {
-    ageValue.textContent = "—";
-    ageUnit.textContent  = "";
-    ageHidden.value      = "";
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    if (age >= 0) {
+      ageValue.textContent = age;
+      ageUnit.textContent  = age === 1 ? "yr old" : "yrs old";
+      ageHidden.value      = age;
+    } else {
+      ageValue.textContent = "—";
+      ageUnit.textContent  = "";
+      ageHidden.value      = "";
+    }
   }
-  checkFormReady();
+  checkTab1();
 });
 
+const btnToTab2 = document.getElementById("btn-to-tab2");
 
-document.querySelectorAll(".toggle-pw").forEach((btn) => {
+function checkTab1() {
+  btnToTab2.disabled = !isStepComplete(1);
+  setStep(activeStep);
+}
+
+["first_name", "last_name", "gender", "birth_date"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("input",  checkTab1);
+    el.addEventListener("change", checkTab1);
+  }
+});
+
+btnToTab2.addEventListener("click", () => {
+  // Carry Tab 1 values into hidden fields in the form
+  document.getElementById("h_first_name").value  = document.getElementById("first_name").value.trim();
+  document.getElementById("h_last_name").value   = document.getElementById("last_name").value.trim();
+  document.getElementById("h_middle_name").value = document.getElementById("middle_name").value.trim();
+  document.getElementById("h_gender").value      = document.getElementById("gender").value;
+  document.getElementById("h_birth_date").value  = document.getElementById("birth_date").value;
+  document.getElementById("h_age").value         = document.getElementById("age").value;
+  showTab(2);
+});
+
+// ── Tab 2: Account details ───────────────────────────────────
+const pw      = document.getElementById("password");
+const cpw     = document.getElementById("confirm_password");
+const pwMsg   = document.getElementById("pwMatchMsg");
+const privacy = document.getElementById("privacyCheckbox");
+const submitBtn = document.getElementById("submitBtn");
+
+function checkMatch() {
+  if (!cpw.value) {
+    pwMsg.textContent = "";
+    pwMsg.className   = "pw-match-msg";
+  } else if (pw.value === cpw.value) {
+    pwMsg.textContent = "✓ Passwords match";
+    pwMsg.className   = "pw-match-msg match";
+  } else {
+    pwMsg.textContent = "✗ Passwords do not match";
+    pwMsg.className   = "pw-match-msg no-match";
+  }
+  checkTab2();
+}
+
+pw.addEventListener("input",  checkMatch);
+cpw.addEventListener("input", checkMatch);
+
+function checkTab2() {
+  submitBtn.disabled = !isStepComplete(2);
+  setStep(activeStep);
+}
+
+["email"].forEach(id => {
+  document.getElementById(id)?.addEventListener("input", checkTab2);
+});
+privacy.addEventListener("change", checkTab2);
+
+// Password toggle (both tabs)
+document.querySelectorAll(".toggle-pw").forEach(btn => {
   btn.addEventListener("click", function () {
     const target = document.getElementById(this.dataset.target);
     const icon   = this.querySelector("i");
@@ -64,82 +177,221 @@ document.querySelectorAll(".toggle-pw").forEach((btn) => {
   });
 });
 
-
-const pw  = document.getElementById("password");
-const cpw = document.getElementById("confirm_password");
-const msg = document.getElementById("pwMatchMsg");
-
-function checkMatch() {
-  if (!cpw.value) {
-    msg.textContent = "";
-    msg.className   = "pw-match-msg";
-    checkFormReady();
-    return;
-  }
-  if (pw.value === cpw.value) {
-    msg.textContent = "✓ Passwords match";
-    msg.className   = "pw-match-msg match";
-  } else {
-    msg.textContent = "✗ Passwords do not match";
-    msg.className   = "pw-match-msg no-match";
-  }
-  checkFormReady();
+// ── Censor email helper ──────────────────────────────────────
+function censorEmail(email) {
+  const [local, domain] = email.split("@");
+  if (!domain) return email;
+  const show = Math.max(2, Math.floor(local.length * 0.35));
+  const hidden = local.length - show;
+  return local.slice(0, show) + "*".repeat(hidden) + "@" + domain;
 }
 
-pw.addEventListener("input", checkMatch);
-cpw.addEventListener("input", checkMatch);
+// ── Register form submit (Tab 2 → Tab 3) ────────────────────
+document.getElementById("registerForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (submitBtn.disabled) return;
 
-
-const submitBtn       = document.querySelector("#registerForm .login-btn");
-const privacyCheckbox = document.getElementById("privacyCheckbox");
-
-
-submitBtn.disabled = true;
-
-function checkFormReady() {
-  const firstName  = document.getElementById("first_name").value.trim();
-  const lastName   = document.getElementById("last_name").value.trim();
-  const gender     = document.getElementById("gender").value;
-  const birthDate  = document.getElementById("birth_date").value;
-  const email      = document.getElementById("email").value.trim();
-  const password   = pw.value;
-  const confirmPw  = cpw.value;
-  const privacy    = privacyCheckbox.checked;
-
-  const allFilled =
-    firstName !== "" &&
-    lastName  !== "" &&
-    gender    !== "" &&
-    birthDate !== "" &&
-    email     !== "" &&
-    password  !== "" &&
-    confirmPw !== "" &&
-    password === confirmPw &&
-    privacy;
-
-  submitBtn.disabled = !allFilled;
-}
-
-
-const watchedFields = [
-  "first_name", "last_name", "middle_name",
-  "gender", "email", "password", "confirm_password",
-];
-watchedFields.forEach((id) => {
-  const el = document.getElementById(id);
-  if (el) {
-    el.addEventListener("input",  checkFormReady);
-    el.addEventListener("change", checkFormReady);
-  }
-});
-privacyCheckbox.addEventListener("change", checkFormReady);
-
-document.getElementById("registerForm").addEventListener("submit", (event) => {
-  if (!document.getElementById("registerForm").reportValidity()) {
-    event.preventDefault();
-    return;
-  }
   submitBtn.disabled = true;
   submitBtn.classList.add("is-loading");
-  submitBtn.textContent = "Sending code...";
+  submitBtn.textContent = "Sending code…";
+
+  const data = new FormData(this);
+
+  fetch("../../backend/routes/auth.php", {
+    method: "POST",
+    body: new URLSearchParams(data),
+  })
+    .then(async res => {
+      const text = await res.text();
+      try { return JSON.parse(text); }
+      catch { throw new Error("Invalid registration response."); }
+    })
+    .then(resp => {
+      if (resp.verification_pending) {
+        const rawEmail = document.getElementById("email").value.trim();
+        document.getElementById("otp-email-display").textContent = censorEmail(rawEmail);
+        showTab(3);
+        resetSubmitBtn();
+
+        if (resp.status === "success") {
+          startResendCountdown(60);
+          showToast(resp.message, "success");
+        } else {
+          otpMsg.textContent = resp.message || "We couldn't send a code. Use Resend Code to try again.";
+          otpMsg.className = "otp-status-msg";
+          showToast(resp.message || "We couldn't send a code. Use Resend Code to try again.");
+        }
+      } else {
+        resetSubmitBtn();
+        showToast(resp.message || "Registration failed.");
+      }
+    })
+    .catch(() => {
+      resetSubmitBtn();
+      showToast("Couldn't submit your details. Please try again.");
+    });
+});
+
+function resetSubmitBtn() {
+  submitBtn.disabled = false;
+  submitBtn.classList.remove("is-loading");
+  submitBtn.textContent = "Verify Account";
+}
+
+// ── Tab 3: OTP ───────────────────────────────────────────────
+const otpInputs  = document.querySelectorAll(".otp-input");
+const otpValue   = document.getElementById("otpValue");
+const otpMsg     = document.getElementById("otpMessage");
+const verifyBtn  = document.getElementById("verifyBtn");
+const resendBtn  = document.getElementById("resendBtn");
+const countdownEl = document.getElementById("countdown");
+
+otpInputs.forEach((input, i) => {
+  input.addEventListener("input", e => {
+    const val = e.target.value.replace(/\D/g, "");
+    e.target.value = val;
+    if (val && i < otpInputs.length - 1) otpInputs[i + 1].focus();
+    if (val) input.classList.add("filled");
+    else input.classList.remove("filled");
+    syncOTP();
+  });
+
+  input.addEventListener("keydown", e => {
+    if (e.key === "Backspace" && !input.value && i > 0) {
+      otpInputs[i - 1].focus();
+      otpInputs[i - 1].value = "";
+      otpInputs[i - 1].classList.remove("filled");
+      syncOTP();
+    }
+  });
+
+  input.addEventListener("paste", e => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    pasted.split("").forEach((char, idx) => {
+      if (otpInputs[idx]) {
+        otpInputs[idx].value = char;
+        otpInputs[idx].classList.add("filled");
+      }
+    });
+    const next = Math.min(pasted.length, otpInputs.length - 1);
+    otpInputs[next].focus();
+    syncOTP();
+  });
+});
+
+function syncOTP() {
+  otpValue.value = Array.from(otpInputs).map(i => i.value).join("");
+}
+
+document.getElementById("otpForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const otp = otpValue.value;
+  if (otp.length !== 6) {
+    otpMsg.textContent = "Please enter the complete 6-digit code.";
+    otpMsg.className   = "otp-status-msg";
+    return;
+  }
+
+  verifyBtn.disabled = true;
+  verifyBtn.classList.add("is-loading");
+  verifyBtn.textContent = "Verifying…";
+
+  fetch("../../backend/routes/auth.php", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ action: "verify_otp", otp }),
+  })
+    .then(async res => {
+      const text = await res.text();
+      try { return JSON.parse(text); }
+      catch { showToast("Server error: " + text); throw new Error(text); }
+    })
+    .then(data => {
+      if (data.status === "success") {
+        otpMsg.textContent = "✓ " + data.message;
+        otpMsg.className   = "otp-status-msg success";
+        showToast(data.message, "success");
+        setTimeout(() => { window.location.href = "login.php?verified=1"; }, 1500);
+      } else {
+        resetVerifyBtn();
+        otpMsg.textContent = data.message || "Invalid code.";
+        otpMsg.className   = "otp-status-msg";
+        showToast(data.message || "Invalid code.");
+      }
+    })
+    .catch(() => {
+      resetVerifyBtn();
+      otpMsg.textContent = "Couldn't verify the code. Please try again.";
+      otpMsg.className = "otp-status-msg";
+      showToast(otpMsg.textContent);
+    });
+});
+
+function resetVerifyBtn() {
+  verifyBtn.disabled = false;
+  verifyBtn.classList.remove("is-loading");
+  verifyBtn.textContent = "Verify Code";
+}
+
+// ── Resend OTP ───────────────────────────────────────────────
+let countdownTimer = null;
+
+function startResendCountdown(seconds) {
+  if (countdownTimer) clearInterval(countdownTimer);
+  resendBtn.disabled = true;
+  let remaining = seconds;
+  countdownEl.textContent = `(${remaining}s)`;
+  countdownTimer = setInterval(() => {
+    remaining--;
+    countdownEl.textContent = `(${remaining}s)`;
+    if (remaining <= 0) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+      resendBtn.disabled = false;
+      countdownEl.textContent = "";
+    }
+  }, 1000);
+}
+
+const initialVerificationEmail = document.getElementById("regCard").dataset.verificationEmail;
+if (initialVerificationEmail) {
+  activeStep = 3;
+  document.getElementById("otp-email-display").textContent = censorEmail(initialVerificationEmail);
+  if (!otpMsg.textContent.trim()) startResendCountdown(60);
+}
+
+resendBtn.addEventListener("click", () => {
+  if (resendBtn.disabled) return;
+  resendBtn.disabled = true;
+  resendBtn.textContent = "Sending… ";
+
+  fetch("../../backend/routes/auth.php", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ action: "resend_otp" }),
+  })
+    .then(res => res.json())
+    .then(data => {
+      showToast(data.message, data.status === "success" ? "success" : "error");
+      resendBtn.textContent = "Resend Code ";
+      resendBtn.appendChild(countdownEl);
+      if (data.status === "success") {
+        otpMsg.textContent = "";
+        otpMsg.className = "otp-status-msg success";
+        startResendCountdown(60);
+      } else {
+        otpMsg.textContent = data.message || "Failed to resend the code. Try again.";
+        otpMsg.className = "otp-status-msg";
+        resendBtn.disabled = false;
+      }
+    })
+    .catch(() => {
+      resendBtn.textContent = "Resend Code ";
+      resendBtn.appendChild(countdownEl);
+      resendBtn.disabled = false;
+      otpMsg.textContent = "Failed to resend the code. Try again.";
+      otpMsg.className = "otp-status-msg";
+      showToast(otpMsg.textContent);
+    });
 });

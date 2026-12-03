@@ -54,7 +54,7 @@ class AIKnowledgeBase
                     'Open the Login page and choose Register, or go directly to the Register page.',
                     'Required details are first name, last name, gender, birth date, email address, password, password confirmation, and agreement to the privacy notice. Middle name is optional.',
                     'Select Verify Account to submit the form. The portal sends a 6-digit verification code to the email address. The code expires after 10 minutes.',
-                    'Enter the code on the Verify Email page. If the code does not arrive, use Resend Code and check the spam or junk folder.',
+                    'Enter the code in the Verify email step on the Register page. If the code does not arrive, use Resend Code and check the spam or junk folder.',
                     'If the email is already registered but still unverified, registering again sends a new verification code.',
                     'A resident cannot sign in until the account is verified.',
                 ],
@@ -64,7 +64,7 @@ class AIKnowledgeBase
                 'keywords' => ['login', 'sign', 'password', 'forgot', 'locked', 'lock', 'ban', 'banned', 'restricted', 'sanction', 'unverified', 'cannot', 'makapasok'],
                 'points'   => [
                     'Sign in on the Login page using the registered email address and password. Passwords are case-sensitive.',
-                    'An unverified account is sent to Verify Email, and the portal can send a new code from there.',
+                    'An unverified account opens the Verify email step on the Register page, where the portal can send a new code.',
                     'After 3 failed password attempts, the account is temporarily locked. The first lockout lasts 5 minutes, and later lockouts can last up to 30 minutes.',
                     'A banned account shows the restriction reason when signing in. Community bans can disable commenting temporarily or permanently.',
                     'Password reset is not available in the portal yet. A resident who cannot sign in should contact an SK officer or the portal administrator.',

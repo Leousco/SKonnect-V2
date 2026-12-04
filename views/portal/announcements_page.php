@@ -59,11 +59,13 @@ RoleMiddleware::requireAuth();
                     <span class="skeleton-block skeleton-featured-title"></span>
                     <span class="skeleton-block skeleton-featured-copy"></span>
                     <span class="skeleton-block skeleton-featured-copy skeleton-featured-copy-short"></span>
-                    <div class="skeleton-featured-meta">
-                        <span class="skeleton-block"></span>
-                        <span class="skeleton-block"></span>
+                    <div class="skeleton-featured-footer">
+                        <div class="skeleton-featured-meta">
+                            <span class="skeleton-block"></span>
+                            <span class="skeleton-block"></span>
+                        </div>
+                        <span class="skeleton-block skeleton-featured-button"></span>
                     </div>
-                    <span class="skeleton-block skeleton-featured-button"></span>
                 </div>
                 <?php endif; ?>
             </div>
@@ -78,17 +80,29 @@ RoleMiddleware::requireAuth();
                     </span>
                 </div>
                 <div class="featured-body">
+                    <?php
+                    $initials = '';
+                    $nameParts = explode(' ', trim($featured['author_name']));
+                    foreach (array_slice($nameParts, 0, 2) as $part) {
+                        $initials .= mb_strtoupper(mb_substr($part, 0, 1));
+                    }
+                    ?>
                     <h3 class="featured-title"><?= htmlspecialchars($featured['title']) ?></h3>
                     <p class="featured-excerpt">
-                        <?= nl2br(htmlspecialchars(mb_substr(strip_tags($featured['content']), 0, 150))) ?>…
+                        <?= htmlspecialchars(trim(preg_replace('/\s+/', ' ', strip_tags($featured['content'])))) ?>
                     </p>
-                    <div class="featured-meta">
-                        <span class="meta-author">📌 Posted by: <?= htmlspecialchars($featured['author_name']) ?></span>
-                        <time class="meta-date" datetime="<?= date('Y-m-d', strtotime($featured['published_at'])) ?>">
-                            <?= date('F j, Y', strtotime($featured['published_at'])) ?>
-                        </time>
+                    <div class="featured-footer">
+                        <div class="featured-meta">
+                            <span class="featured-avatar"><?= htmlspecialchars($initials) ?></span>
+                            <div class="featured-author-block">
+                                <span class="featured-author-name"><?= htmlspecialchars($featured['author_name']) ?></span>
+                                <time datetime="<?= date('Y-m-d', strtotime($featured['published_at'])) ?>">
+                                    <?= date('F j, Y', strtotime($featured['published_at'])) ?>
+                                </time>
+                            </div>
+                        </div>
+                        <a href="announcement_view.php?id=<?= (int)$featured['id'] ?>" class="btn-primary-portal">View Full Details</a>
                     </div>
-                    <a href="announcement_view.php?id=<?= (int)$featured['id'] ?>" class="btn-primary-portal">View Full Details</a>
                 </div>
             </article>
             <?php else: ?>

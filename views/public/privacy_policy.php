@@ -41,6 +41,8 @@
 <main class="privacy-main">
     <div class="hero-bg"></div>
     <div class="hero-overlay"></div>
+    <div class="hero-vignette-top"></div>
+    <div class="hero-vignette-bottom"></div>
 
     <article class="login-card privacy-card">
         <header class="policy-header">

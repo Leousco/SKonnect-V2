@@ -6,24 +6,65 @@ window.addEventListener("pageshow", (event) => {
 });
 
 
+const TOAST_DURATION = 3500;
+
+function _positionToast(toast) {
+  const card = document.querySelector(".login-card");
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const tw = toast.offsetWidth || 300;
+  const gap = 10;
+  toast.style.left = Math.round(r.left + r.width / 2 - tw / 2) + "px";
+  toast.style.top  = Math.round(r.top - toast.offsetHeight - gap) + "px";
+}
+
 function showToast(message, type = "error") {
   const existing = document.querySelector(".sk-toast");
   if (existing) existing.remove();
 
+  const title = type === "success" ? "Success" : "Error";
+  const icon  = type === "success" ? "✔" : "✕";
+
   const toast = document.createElement("div");
   toast.className = `sk-toast sk-toast--${type}`;
+  toast.style.setProperty("--sk-toast-duration", TOAST_DURATION + "ms");
+  toast.setAttribute("role", type === "success" ? "status" : "alert");
   toast.innerHTML = `
-    <span class="sk-toast__icon">${type === "success" ? "✔" : "✖"}</span>
-    <span class="sk-toast__msg">${message}</span>
+    <div class="sk-toast__body">
+      <span class="sk-toast__badge" aria-hidden="true">${icon}</span>
+      <div class="sk-toast__text">
+        <span class="sk-toast__title">${title}</span>
+        <span class="sk-toast__msg">${message}</span>
+      </div>
+      <button class="sk-toast__close" aria-label="Dismiss">&times;</button>
+    </div>
+    <div class="sk-toast__bar"></div>
   `;
+
   document.body.appendChild(toast);
+  _positionToast(toast);                       // position before show so it doesn't jump
+  requestAnimationFrame(() => {
+    _positionToast(toast);                     // recalc after paint when height is known
+    toast.classList.add("sk-toast--show");
+  });
 
-  requestAnimationFrame(() => toast.classList.add("sk-toast--show"));
+  toast.querySelector(".sk-toast__close").addEventListener("click", () => dismiss(toast));
+  toast.addEventListener("mouseenter", () => toast.classList.add("sk-toast--paused"));
+  toast.addEventListener("mouseleave", () => toast.classList.remove("sk-toast--paused"));
 
-  setTimeout(() => {
-    toast.classList.remove("sk-toast--show");
-    toast.addEventListener("transitionend", () => toast.remove(), { once: true });
-  }, 3500);
+  const onResize = () => _positionToast(toast);
+  window.addEventListener("resize", onResize);
+
+  const timer = setTimeout(() => dismiss(toast), TOAST_DURATION);
+  toast._dismissTimer = timer;
+  toast._resizeHandler = onResize;
+}
+
+function dismiss(toast) {
+  clearTimeout(toast._dismissTimer);
+  window.removeEventListener("resize", toast._resizeHandler);
+  toast.classList.remove("sk-toast--show");
+  toast.addEventListener("transitionend", () => toast.remove(), { once: true });
 }
 
 
@@ -96,7 +137,7 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
 
   const email    = emailInput.value.trim();
-  const password = passwordInput.value.trim();
+  const password = passwordInput.value;
 
   if (!email || !password) {
     showToast("Please enter email and password.");

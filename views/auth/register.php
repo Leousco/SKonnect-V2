@@ -131,7 +131,7 @@ $emailDeliveryFailed = $showVerificationStep && isset($_GET['email_error']);
                     </div>
                     <div class="input-group">
                         <label for="birth_date">Birth Date <span class="req">*</span></label>
-                        <input type="date" id="birth_date" name="birth_date" class="input-field" autocomplete="off">
+                        <input type="date" id="birth_date" name="birth_date" class="input-field" autocomplete="off" max="<?= date('Y-m-d') ?>">
                     </div>
                     <div class="input-group">
                         <label>Age</label>
@@ -205,7 +205,7 @@ $emailDeliveryFailed = $showVerificationStep && isset($_GET['email_error']);
                             <span class="checkmark"></span>
                             <span class="checkbox-text">
                                 I have read and accept the
-                                <a href="../public/privacy_policy.php" class="policy-link">Data Privacy Policy</a>
+                                <a href="../public/privacy_policy.php" class="policy-link" id="privacyPolicyLink">Data Privacy Policy</a>
                                 <span class="req">*</span>
                             </span>
                         </label>
@@ -252,7 +252,7 @@ $emailDeliveryFailed = $showVerificationStep && isset($_GET['email_error']);
                     </button>
                 </div>
 
-                <p class="reg-footer-link"><a href="register.php?reset=1" class="register-link">Start over</a></p>
+                <p class="reg-footer-link"><a href="register.php?reset=1" class="register-link" id="startOverLink">Start over</a></p>
             </div>
 
         </div><!-- /reg-card -->

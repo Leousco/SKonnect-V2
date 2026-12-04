@@ -5,7 +5,9 @@ require_once __DIR__ . '/../services/EmailService.php';
 
 class AuthController {
 
-    
+    private const OTP_MAX_ATTEMPTS   = 5;
+    private const OTP_RESEND_COOLDOWN = 60;
+    private const MIN_PASSWORD_LENGTH = 8;
 
     public function register() {
 
@@ -17,13 +19,21 @@ class AuthController {
 
         $required = ['first_name','last_name','gender','birth_date','email','password','confirm_password'];
         foreach ($required as $field) {
-            if (!isset($_POST[$field]) || empty(trim($_POST[$field]))) {
+            if (!isset($_POST[$field]) || trim((string) $_POST[$field]) === '') {
                 $this->respondJson('error', 'Missing required field: ' . $field, 400);
             }
         }
 
+        if (empty($_POST['agree_to_terms'])) {
+            $this->respondJson('error', 'You must accept the Data Privacy Policy.', 400);
+        }
+
         if ($_POST['password'] !== $_POST['confirm_password']) {
             $this->respondJson('error', 'Passwords do not match.', 400);
+        }
+
+        if (strlen($_POST['password']) < self::MIN_PASSWORD_LENGTH) {
+            $this->respondJson('error', 'Password must be at least 8 characters.', 400);
         }
 
         if (!filter_var($_POST['email'], FILTER_VALIDATE_EMAIL)) {
@@ -38,13 +48,20 @@ class AuthController {
         $user->gender      = $_POST['gender'];
         $user->birth_date  = $_POST['birth_date'];
 
+        $birthParsed = DateTime::createFromFormat('Y-m-d', $user->birth_date);
+        if (!$birthParsed || $birthParsed->format('Y-m-d') !== $user->birth_date) {
+            $this->respondJson('error', 'Invalid birth date.', 400);
+        }
         try {
-            $birth = new DateTime($user->birth_date);
+            $birth = $birthParsed;
         } catch (Throwable $e) {
             $this->respondJson('error', 'Invalid birth date.', 400);
         }
-        $today = new DateTime();
-        $user->age = $today->diff($birth)->y;
+        $today = new DateTime('today', new DateTimeZone('Asia/Manila'));
+        if ($birth > $today) {
+            $this->respondJson('error', 'Invalid birth date.', 400);
+        }
+        $user->age = (new DateTime('today', new DateTimeZone('Asia/Manila')))->diff($birth)->y;
 
         $user->email    = trim($_POST['email']);
         $user->password = password_hash($_POST['password'], PASSWORD_DEFAULT);
@@ -74,10 +91,12 @@ class AuthController {
             $this->respondJson(
                 'error',
                 "We couldn't send the verification code. Use Resend Code to try again.",
-                502,
+                200,
                 ['verification_pending' => true]
             );
         }
+
+        $user->markOtpSent();
 
         $this->respondJson(
             'success',
@@ -106,7 +125,7 @@ class AuthController {
         $email = $_SESSION['verify_email'];
         $otp   = $_POST['otp'] ?? null;
 
-        if (!$otp || strlen($otp) != 6) {
+        if (!$otp || !preg_match('/^\d{6}$/', $otp)) {
             echo json_encode([
                 "status" => "error",
                 "message" => "Please enter a valid 6-digit OTP."
@@ -120,6 +139,12 @@ class AuthController {
             echo json_encode(["status" => "error", "message" => "This verification request is no longer valid. Please register again."]);
             exit();
         }
+
+        if ($user->otp_attempts >= self::OTP_MAX_ATTEMPTS) {
+            echo json_encode(["status" => "error", "message" => "Too many incorrect attempts. Please request a new code."]);
+            exit();
+        }
+
         $user->otp_code = $otp;
 
         if ($user->verifyUser()) {
@@ -130,6 +155,7 @@ class AuthController {
                 "message" => "Email verified successfully."
             ]);
         } else {
+            $user->incrementOtpAttempts();
             echo json_encode([
                 "status" => "error",
                 "message" => "Invalid or expired OTP."
@@ -165,6 +191,13 @@ class AuthController {
             exit();
         }
 
+        $elapsed = $user->secondsSinceOtpSent();
+        if ($elapsed !== null && $elapsed < self::OTP_RESEND_COOLDOWN) {
+            $wait = self::OTP_RESEND_COOLDOWN - $elapsed;
+            echo json_encode(["status" => "error", "message" => "Please wait {$wait} seconds before requesting another code.", "retry_after" => $wait]);
+            exit();
+        }
+
         $otp = random_int(100000, 999999);
         $user->otp_code = $otp;
         $user->otp_expires = date("Y-m-d H:i:s", strtotime("+10 minutes"));
@@ -178,6 +211,8 @@ class AuthController {
             echo json_encode(["status" => "error", "message" => "Email delivery failed. Check the mail settings and try again."]);
             exit();
         }
+
+        $user->markOtpSent();
 
         echo json_encode([
             "status" => "success",

@@ -25,7 +25,7 @@ class LoginController {
         }
 
         $email    = trim($_POST['email']    ?? '');
-        $password = trim($_POST['password'] ?? '');
+        $password = $_POST['password'] ?? '';
 
         if (!$email || !$password) {
             echo json_encode(['status' => 'error', 'message' => 'Email and password are required.']);
@@ -77,6 +77,8 @@ class LoginController {
 
             $sent = $user->updateOTP()
                 && (new EmailService())->sendOTP($user->email, $otp, (string) $user->first_name);
+
+            if ($sent) $user->markOtpSent();
 
             echo json_encode([
                 'status'   => 'unverified',

@@ -1,16 +1,114 @@
 // ── Toast ────────────────────────────────────────────────────
+const TOAST_DURATION = 3500;
+
+function _positionToast(toast) {
+  const card = document.querySelector(".login-card");
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const tw = toast.offsetWidth || 300;
+  const gap = 10;
+  toast.style.left = Math.round(r.left + r.width / 2 - tw / 2) + "px";
+  toast.style.top  = Math.round(r.top - toast.offsetHeight - gap) + "px";
+}
+
 function showToast(message, type = "error") {
   const existing = document.querySelector(".sk-toast");
   if (existing) existing.remove();
+
+  const title = type === "success" ? "Success" : "Error";
+  const icon  = type === "success" ? "✔" : "✕";
+
   const toast = document.createElement("div");
   toast.className = `sk-toast sk-toast--${type}`;
-  toast.innerHTML = `<span class="sk-toast__icon">${type === "success" ? "✔" : "✖"}</span><span class="sk-toast__msg">${message}</span>`;
+  toast.style.setProperty("--sk-toast-duration", TOAST_DURATION + "ms");
+  toast.setAttribute("role", type === "success" ? "status" : "alert");
+  toast.innerHTML = `
+    <div class="sk-toast__body">
+      <span class="sk-toast__badge" aria-hidden="true">${icon}</span>
+      <div class="sk-toast__text">
+        <span class="sk-toast__title">${title}</span>
+        <span class="sk-toast__msg">${message}</span>
+      </div>
+      <button class="sk-toast__close" aria-label="Dismiss">&times;</button>
+    </div>
+    <div class="sk-toast__bar"></div>
+  `;
+
   document.body.appendChild(toast);
-  requestAnimationFrame(() => toast.classList.add("sk-toast--show"));
-  setTimeout(() => {
-    toast.classList.remove("sk-toast--show");
-    toast.addEventListener("transitionend", () => toast.remove(), { once: true });
-  }, 3500);
+  _positionToast(toast);
+  requestAnimationFrame(() => {
+    _positionToast(toast);
+    toast.classList.add("sk-toast--show");
+  });
+
+  toast.querySelector(".sk-toast__close").addEventListener("click", () => dismissToast(toast));
+  toast.addEventListener("mouseenter", () => toast.classList.add("sk-toast--paused"));
+  toast.addEventListener("mouseleave", () => toast.classList.remove("sk-toast--paused"));
+
+  const onResize = () => _positionToast(toast);
+  window.addEventListener("resize", onResize);
+
+  const timer = setTimeout(() => dismissToast(toast), TOAST_DURATION);
+  toast._dismissTimer = timer;
+  toast._resizeHandler = onResize;
+}
+
+function dismissToast(toast) {
+  clearTimeout(toast._dismissTimer);
+  window.removeEventListener("resize", toast._resizeHandler);
+  toast.classList.remove("sk-toast--show");
+  toast.addEventListener("transitionend", () => toast.remove(), { once: true });
+}
+
+// ── Form persistence (sessionStorage) ───────────────────────
+const STORE_KEY = "reg_draft";
+
+function saveDraft() {
+  const draft = {
+    tab:          activeStep,
+    first_name:   document.getElementById("first_name").value,
+    last_name:    document.getElementById("last_name").value,
+    middle_name:  document.getElementById("middle_name").value,
+    gender:       document.getElementById("gender").value,
+    birth_date:   document.getElementById("birth_date").value,
+    email:        document.getElementById("email").value,
+  };
+  sessionStorage.setItem(STORE_KEY, JSON.stringify(draft));
+}
+
+function clearDraft() {
+  sessionStorage.removeItem(STORE_KEY);
+}
+
+function loadDraft() {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(STORE_KEY)); } catch { return; }
+  if (!draft) return;
+
+  // Restore tab 1 fields
+  if (draft.first_name)  document.getElementById("first_name").value  = draft.first_name;
+  if (draft.last_name)   document.getElementById("last_name").value   = draft.last_name;
+  if (draft.middle_name) document.getElementById("middle_name").value = draft.middle_name;
+  if (draft.gender)      document.getElementById("gender").value      = draft.gender;
+  if (draft.birth_date) {
+    document.getElementById("birth_date").value = draft.birth_date;
+    document.getElementById("birth_date").dispatchEvent(new Event("change"));
+  }
+
+  // Restore tab 2 fields
+  if (draft.email) document.getElementById("email").value = draft.email;
+
+  // Restore active tab (1 or 2 only — never restore into tab 3 mid-session)
+  if (draft.tab === 2 && draft.first_name && draft.last_name && draft.gender && draft.birth_date) {
+    // Carry personal info into hidden fields before showing tab 2
+    document.getElementById("h_first_name").value  = draft.first_name.trim();
+    document.getElementById("h_last_name").value   = draft.last_name.trim();
+    document.getElementById("h_middle_name").value = (draft.middle_name || "").trim();
+    document.getElementById("h_gender").value      = draft.gender;
+    document.getElementById("h_birth_date").value  = draft.birth_date;
+    document.getElementById("h_age").value         = document.getElementById("age").value;
+    showTab(2);
+  }
 }
 
 // ── Step indicator ───────────────────────────────────────────
@@ -31,6 +129,7 @@ function isStepComplete(step) {
       email.value.trim() &&
       email.validity.valid &&
       pw.value &&
+      pw.value.length >= 8 &&
       cpw.value &&
       pw.value === cpw.value &&
       privacy.checked
@@ -113,11 +212,11 @@ function checkTab1() {
   setStep(activeStep);
 }
 
-["first_name", "last_name", "gender", "birth_date"].forEach(id => {
+["first_name", "last_name", "middle_name", "gender", "birth_date"].forEach(id => {
   const el = document.getElementById(id);
   if (el) {
-    el.addEventListener("input",  checkTab1);
-    el.addEventListener("change", checkTab1);
+    el.addEventListener("input",  () => { checkTab1(); saveDraft(); });
+    el.addEventListener("change", () => { checkTab1(); saveDraft(); });
   }
 });
 
@@ -130,6 +229,7 @@ btnToTab2.addEventListener("click", () => {
   document.getElementById("h_birth_date").value  = document.getElementById("birth_date").value;
   document.getElementById("h_age").value         = document.getElementById("age").value;
   showTab(2);
+  saveDraft();
 });
 
 // ── Tab 2: Account details ───────────────────────────────────
@@ -141,11 +241,19 @@ const submitBtn = document.getElementById("submitBtn");
 
 function checkMatch() {
   if (!cpw.value) {
-    pwMsg.textContent = "";
-    pwMsg.className   = "pw-match-msg";
-  } else if (pw.value === cpw.value) {
+    if (pw.value && pw.value.length < 8) {
+      pwMsg.textContent = "Password must be at least 8 characters";
+      pwMsg.className   = "pw-match-msg no-match";
+    } else {
+      pwMsg.textContent = "";
+      pwMsg.className   = "pw-match-msg";
+    }
+  } else if (pw.value === cpw.value && pw.value.length >= 8) {
     pwMsg.textContent = "✓ Passwords match";
     pwMsg.className   = "pw-match-msg match";
+  } else if (pw.value.length < 8) {
+    pwMsg.textContent = "Password must be at least 8 characters";
+    pwMsg.className   = "pw-match-msg no-match";
   } else {
     pwMsg.textContent = "✗ Passwords do not match";
     pwMsg.className   = "pw-match-msg no-match";
@@ -162,7 +270,7 @@ function checkTab2() {
 }
 
 ["email"].forEach(id => {
-  document.getElementById(id)?.addEventListener("input", checkTab2);
+  document.getElementById(id)?.addEventListener("input", () => { checkTab2(); saveDraft(); });
 });
 privacy.addEventListener("change", checkTab2);
 
@@ -210,6 +318,7 @@ document.getElementById("registerForm").addEventListener("submit", function (e) 
       if (resp.verification_pending) {
         const rawEmail = document.getElementById("email").value.trim();
         document.getElementById("otp-email-display").textContent = censorEmail(rawEmail);
+        clearDraft();
         showTab(3);
         resetSubmitBtn();
 
@@ -334,6 +443,12 @@ function resetVerifyBtn() {
   verifyBtn.textContent = "Verify Code";
 }
 
+// ── Privacy policy link: save draft before navigating away ──
+document.getElementById("privacyPolicyLink")?.addEventListener("click", saveDraft);
+
+// ── Start over: clear draft ──────────────────────────────────
+document.getElementById("startOverLink")?.addEventListener("click", clearDraft);
+
 // ── Resend OTP ───────────────────────────────────────────────
 let countdownTimer = null;
 
@@ -359,6 +474,9 @@ if (initialVerificationEmail) {
   activeStep = 3;
   document.getElementById("otp-email-display").textContent = censorEmail(initialVerificationEmail);
   if (!otpMsg.textContent.trim()) startResendCountdown(60);
+} else {
+  // Restore any saved draft (refresh or returning from privacy policy)
+  loadDraft();
 }
 
 resendBtn.addEventListener("click", () => {
@@ -383,7 +501,11 @@ resendBtn.addEventListener("click", () => {
       } else {
         otpMsg.textContent = data.message || "Failed to resend the code. Try again.";
         otpMsg.className = "otp-status-msg";
-        resendBtn.disabled = false;
+        if (data.retry_after) {
+          startResendCountdown(data.retry_after);
+        } else {
+          resendBtn.disabled = false;
+        }
       }
     })
     .catch(() => {

@@ -1,5 +1,46 @@
 
 
+/* ─── Navbar: transparent overlay, matching login/register ── */
+
+.privacy-page #navbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: transparent;
+  border-bottom: none;
+  box-shadow: none;
+}
+
+.privacy-page .navbar-menu li:last-child a {
+  padding: 10px 18px;
+  background: #f2c418;
+  color: #16213b;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.privacy-page .navbar-menu li:last-child a:hover,
+.privacy-page .navbar-menu li:last-child a:focus-visible {
+  background: #ffda45;
+  color: #16213b;
+}
+
+@media (max-width: 860px) {
+  .privacy-page #navbar {
+    position: fixed;
+  }
+
+  .privacy-page .navbar-menu {
+    background: rgba(8, 20, 55, 0.96);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+/* ─── Page base ───────────────────────────────────────────── */
+
 .privacy-page {
   min-height: 100%;
   overflow-x: hidden;
@@ -29,16 +70,18 @@
   isolation: isolate;
   display: flex;
   justify-content: center;
-  min-height: calc(100vh - 76px);
+  min-height: 100vh;
   box-sizing: border-box;
-  padding: 48px 24px 64px;
+  padding: 124px 24px 64px;
   font-family: var(--pub-sans, "DM Sans", Arial, sans-serif);
 }
 
 .privacy-main .hero-bg,
-.privacy-main .hero-overlay {
+.privacy-main .hero-overlay,
+.privacy-main .hero-vignette-top,
+.privacy-main .hero-vignette-bottom {
   position: fixed;
-  inset: 76px 0 0;
+  inset: 0;
   pointer-events: none;
 }
 
@@ -51,9 +94,23 @@
   background: rgba(8, 20, 55, 0.74);
 }
 
+.privacy-main .hero-vignette-top {
+  z-index: 2;
+  height: 180px;
+  inset: 0 0 auto 0;
+  background: linear-gradient(to bottom, rgba(5, 14, 40, 0.85) 0%, transparent 100%);
+}
+
+.privacy-main .hero-vignette-bottom {
+  z-index: 2;
+  height: 180px;
+  inset: auto 0 0 0;
+  background: linear-gradient(to top, rgba(5, 14, 40, 0.85) 0%, transparent 100%);
+}
+
 .privacy-card {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   width: min(100%, 880px);
   max-width: 880px;
   height: fit-content;
@@ -221,13 +278,15 @@
 
 @media (max-width: 860px) {
   .privacy-main {
-    min-height: calc(100vh - 68px);
-    padding: 32px 20px 48px;
+    min-height: 100vh;
+    padding: 108px 20px 48px;
   }
 
   .privacy-main .hero-bg,
-  .privacy-main .hero-overlay {
-    top: 68px;
+  .privacy-main .hero-overlay,
+  .privacy-main .hero-vignette-top,
+  .privacy-main .hero-vignette-bottom {
+    top: 0;
   }
 }
 

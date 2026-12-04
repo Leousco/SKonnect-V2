@@ -60,6 +60,57 @@ function dismissToast(toast) {
   toast.addEventListener("transitionend", () => toast.remove(), { once: true });
 }
 
+// ── Form persistence (sessionStorage) ───────────────────────
+const STORE_KEY = "reg_draft";
+
+function saveDraft() {
+  const draft = {
+    tab:          activeStep,
+    first_name:   document.getElementById("first_name").value,
+    last_name:    document.getElementById("last_name").value,
+    middle_name:  document.getElementById("middle_name").value,
+    gender:       document.getElementById("gender").value,
+    birth_date:   document.getElementById("birth_date").value,
+    email:        document.getElementById("email").value,
+  };
+  sessionStorage.setItem(STORE_KEY, JSON.stringify(draft));
+}
+
+function clearDraft() {
+  sessionStorage.removeItem(STORE_KEY);
+}
+
+function loadDraft() {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(STORE_KEY)); } catch { return; }
+  if (!draft) return;
+
+  // Restore tab 1 fields
+  if (draft.first_name)  document.getElementById("first_name").value  = draft.first_name;
+  if (draft.last_name)   document.getElementById("last_name").value   = draft.last_name;
+  if (draft.middle_name) document.getElementById("middle_name").value = draft.middle_name;
+  if (draft.gender)      document.getElementById("gender").value      = draft.gender;
+  if (draft.birth_date) {
+    document.getElementById("birth_date").value = draft.birth_date;
+    document.getElementById("birth_date").dispatchEvent(new Event("change"));
+  }
+
+  // Restore tab 2 fields
+  if (draft.email) document.getElementById("email").value = draft.email;
+
+  // Restore active tab (1 or 2 only — never restore into tab 3 mid-session)
+  if (draft.tab === 2 && draft.first_name && draft.last_name && draft.gender && draft.birth_date) {
+    // Carry personal info into hidden fields before showing tab 2
+    document.getElementById("h_first_name").value  = draft.first_name.trim();
+    document.getElementById("h_last_name").value   = draft.last_name.trim();
+    document.getElementById("h_middle_name").value = (draft.middle_name || "").trim();
+    document.getElementById("h_gender").value      = draft.gender;
+    document.getElementById("h_birth_date").value  = draft.birth_date;
+    document.getElementById("h_age").value         = document.getElementById("age").value;
+    showTab(2);
+  }
+}
+
 // ── Step indicator ───────────────────────────────────────────
 let activeStep = 1;
 
@@ -161,11 +212,11 @@ function checkTab1() {
   setStep(activeStep);
 }
 
-["first_name", "last_name", "gender", "birth_date"].forEach(id => {
+["first_name", "last_name", "middle_name", "gender", "birth_date"].forEach(id => {
   const el = document.getElementById(id);
   if (el) {
-    el.addEventListener("input",  checkTab1);
-    el.addEventListener("change", checkTab1);
+    el.addEventListener("input",  () => { checkTab1(); saveDraft(); });
+    el.addEventListener("change", () => { checkTab1(); saveDraft(); });
   }
 });
 
@@ -178,6 +229,7 @@ btnToTab2.addEventListener("click", () => {
   document.getElementById("h_birth_date").value  = document.getElementById("birth_date").value;
   document.getElementById("h_age").value         = document.getElementById("age").value;
   showTab(2);
+  saveDraft();
 });
 
 // ── Tab 2: Account details ───────────────────────────────────
@@ -218,7 +270,7 @@ function checkTab2() {
 }
 
 ["email"].forEach(id => {
-  document.getElementById(id)?.addEventListener("input", checkTab2);
+  document.getElementById(id)?.addEventListener("input", () => { checkTab2(); saveDraft(); });
 });
 privacy.addEventListener("change", checkTab2);
 
@@ -266,6 +318,7 @@ document.getElementById("registerForm").addEventListener("submit", function (e) 
       if (resp.verification_pending) {
         const rawEmail = document.getElementById("email").value.trim();
         document.getElementById("otp-email-display").textContent = censorEmail(rawEmail);
+        clearDraft();
         showTab(3);
         resetSubmitBtn();
 
@@ -390,6 +443,12 @@ function resetVerifyBtn() {
   verifyBtn.textContent = "Verify Code";
 }
 
+// ── Privacy policy link: save draft before navigating away ──
+document.getElementById("privacyPolicyLink")?.addEventListener("click", saveDraft);
+
+// ── Start over: clear draft ──────────────────────────────────
+document.getElementById("startOverLink")?.addEventListener("click", clearDraft);
+
 // ── Resend OTP ───────────────────────────────────────────────
 let countdownTimer = null;
 
@@ -415,6 +474,9 @@ if (initialVerificationEmail) {
   activeStep = 3;
   document.getElementById("otp-email-display").textContent = censorEmail(initialVerificationEmail);
   if (!otpMsg.textContent.trim()) startResendCountdown(60);
+} else {
+  // Restore any saved draft (refresh or returning from privacy policy)
+  loadDraft();
 }
 
 resendBtn.addEventListener("click", () => {

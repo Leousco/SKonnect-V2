@@ -1,6 +1,16 @@
 // ── Toast ────────────────────────────────────────────────────
 const TOAST_DURATION = 3500;
 
+function _positionToast(toast) {
+  const card = document.querySelector(".login-card");
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const tw = toast.offsetWidth || 300;
+  const gap = 10;
+  toast.style.left = Math.round(r.left + r.width / 2 - tw / 2) + "px";
+  toast.style.top  = Math.round(r.top - toast.offsetHeight - gap) + "px";
+}
+
 function showToast(message, type = "error") {
   const existing = document.querySelector(".sk-toast");
   if (existing) existing.remove();
@@ -25,18 +35,27 @@ function showToast(message, type = "error") {
   `;
 
   document.body.appendChild(toast);
-  requestAnimationFrame(() => toast.classList.add("sk-toast--show"));
+  _positionToast(toast);
+  requestAnimationFrame(() => {
+    _positionToast(toast);
+    toast.classList.add("sk-toast--show");
+  });
 
   toast.querySelector(".sk-toast__close").addEventListener("click", () => dismissToast(toast));
   toast.addEventListener("mouseenter", () => toast.classList.add("sk-toast--paused"));
   toast.addEventListener("mouseleave", () => toast.classList.remove("sk-toast--paused"));
 
+  const onResize = () => _positionToast(toast);
+  window.addEventListener("resize", onResize);
+
   const timer = setTimeout(() => dismissToast(toast), TOAST_DURATION);
   toast._dismissTimer = timer;
+  toast._resizeHandler = onResize;
 }
 
 function dismissToast(toast) {
   clearTimeout(toast._dismissTimer);
+  window.removeEventListener("resize", toast._resizeHandler);
   toast.classList.remove("sk-toast--show");
   toast.addEventListener("transitionend", () => toast.remove(), { once: true });
 }

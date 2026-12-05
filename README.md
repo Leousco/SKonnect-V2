@@ -24,6 +24,24 @@ A community portal that connects residents with their SK officers: announcements
 - Configure the Apache's php.ini then restart Apache
 - Test
 
+### Deploying to Render
+
+The project's `.env` is gitignored (and excluded by `.dockerignore`), so it is **not** included in the Docker image. The deployed container must receive the same values through Render's **Environment** tab or a **Secret File**.
+
+Set at minimum:
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | PostgreSQL / Supabase connection |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Primary Kaya provider |
+| `GEMINI_FALLBACK_MODEL` | Optional second Gemini model when the primary is overloaded (defaults to `gemini-flash-lite-latest`) |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Kaya fallback provider (recommended) |
+| `SMTP_*`, `EMAIL_PROVIDER` | Verification and notification email |
+
+If you prefer a file over dashboard variables, uploading the `.env` as a Render Secret File also works: Kaya reads `/etc/secrets/.env` automatically.
+
+If Kaya replies “Kaya is unavailable right now”, open the Render logs and look for `Kaya providers unavailable (gemini=..., groq=...)`. `missing_credentials` means the container could not see that key, so add it to the service's environment variables. Values pasted into the dashboard are trimmed automatically, but make sure no accidental blank lines or quotes are saved with a key.
+
 ## System Users
 
 | Role     | Description |

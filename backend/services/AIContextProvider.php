@@ -27,14 +27,19 @@ class AIContextProvider
 
     private const MAX_FIELD_CHARS = 300;
 
-    public function build(): string
+    public function build(bool $compact = false): string
     {
         $today = (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
         $blocks = [];
 
-        foreach ($this->sources() as $key => $source) {
+        foreach ($this->sources($compact) as $key => $source) {
+            $rows = $this->fetchRows($source['sql'], !empty($source['uses_today']) ? ['today' => $today] : []);
+            if (!empty($source['limit'])) {
+                $rows = array_slice($rows, 0, (int) $source['limit']);
+            }
+
             $lines = [];
-            foreach ($this->fetchRows($source['sql'], !empty($source['uses_today']) ? ['today' => $today] : []) as $row) {
+            foreach ($rows as $row) {
                 $line = $this->formatRow($key, $row, $source);
                 if ($line !== '') {
                     $lines[] = $line;
@@ -46,9 +51,9 @@ class AIContextProvider
         return implode("\n\n", $blocks);
     }
 
-    private function sources(): array
+    private function sources(bool $compact = false): array
     {
-        return [
+        $sources = [
             'about' => [
                 'label'     => 'ABOUT THE BARANGAY AND THIS PORTAL (from admin settings)',
                 'sql'       => "SELECT \"key\", \"value\" FROM settings
@@ -109,6 +114,43 @@ class AIContextProvider
                 'html'      => false,
             ],
         ];
+
+        if (!$compact) {
+            return $sources;
+        }
+
+        // The Groq fallback runs on a tight free-tier token budget, so keep
+        // each live-data block short. The question's relevant knowledge
+        // sections are still supplied in full by AIKnowledgeBase.
+        $sources['about']['max_chars'] = 400;
+        $sources['about']['row_max_chars'] = 400;
+
+        $sources['announcements'] = array_merge($sources['announcements'], [
+            'label'         => $sources['announcements']['label'] . ' [compact view: up to 4 newest]',
+            'limit'         => 4,
+            'max_chars'     => 240,
+            'row_max_chars' => 320,
+        ]);
+        $sources['events'] = array_merge($sources['events'], [
+            'label'         => $sources['events']['label'] . ' [compact view: up to 4 soonest]',
+            'limit'         => 4,
+            'max_chars'     => 160,
+            'row_max_chars' => 280,
+        ]);
+        $sources['services'] = array_merge($sources['services'], [
+            'label'         => $sources['services']['label'] . ' [compact view: up to 6; refer to the Services page for the full list]',
+            'limit'         => 6,
+            'max_chars'     => 140,
+            'row_max_chars' => 320,
+        ]);
+        $sources['discussions'] = array_merge($sources['discussions'], [
+            'label'         => $sources['discussions']['label'] . ' [compact view: up to 3 newest]',
+            'limit'         => 3,
+            'max_chars'     => 140,
+            'row_max_chars' => 240,
+        ]);
+
+        return $sources;
     }
 
     private function fetchRows(string $sql, array $params): array
@@ -170,7 +212,16 @@ class AIContextProvider
             }
         }
 
-        return $parts ? '- ' . implode(' | ', $parts) : '';
+        $line = $parts ? '- ' . implode(' | ', $parts) : '';
+
+        if ($line !== '' && !empty($source['row_max_chars'])) {
+            $limit = (int) $source['row_max_chars'];
+            if ($limit > 0 && mb_strlen($line, 'UTF-8') > $limit) {
+                $line = mb_substr($line, 0, $limit, 'UTF-8') . '…';
+            }
+        }
+
+        return $line;
     }
 
     private function describeService(array $row): array

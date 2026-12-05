@@ -11,9 +11,19 @@ class GroqClient
 
     public function __construct()
     {
-        $this->apiKey = (string) AIConfig::get('GROQ_API_KEY', '');
+        $this->apiKey = self::sanitizeKey((string) AIConfig::get('GROQ_API_KEY', ''));
         // Keep the application fallback aligned with the model already configured locally.
-        $this->model = (string) AIConfig::get('GROQ_MODEL', 'openai/gpt-oss-20b');
+        $this->model = trim((string) AIConfig::get('GROQ_MODEL', 'openai/gpt-oss-20b'));
+    }
+
+    /**
+     * API keys never contain whitespace. Removing it protects against values
+     * pasted into a hosting dashboard with stray spaces or line breaks, which
+     * would otherwise make libcurl reject the request header.
+     */
+    private static function sanitizeKey(string $key): string
+    {
+        return (string) preg_replace('/[\x00-\x20\x7F]+/', '', $key);
     }
 
     /**
@@ -35,7 +45,7 @@ class GroqClient
                 ['role' => 'user', 'content' => $input],
             ],
             'temperature' => 0.2,
-            'max_completion_tokens' => 512,
+            'max_completion_tokens' => 768,
             'stream' => false,
         ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 
@@ -53,10 +63,15 @@ class GroqClient
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 10,
+            // Slightly generous windows: a cold container on a hosting platform
+            // can take longer than a warm localhost to resolve and connect.
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_TCP_KEEPALIVE => 1,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_HTTPHEADER => [
                 'Content-Type: application/json',
+                'Accept: application/json',
                 'Authorization: Bearer ' . $this->apiKey,
             ],
             CURLOPT_POSTFIELDS => $body,
@@ -73,13 +88,24 @@ class GroqClient
             return $this->fail('transport');
         }
 
-        if ($status === 429) {
-            error_log('Groq returned HTTP 429.');
+        $errorData = json_decode((string) $response, true);
+        $providerCode = is_array($errorData) ? (string) ($errorData['error']['code'] ?? '') : '';
+        $providerMessage = is_array($errorData) ? (string) ($errorData['error']['message'] ?? '') : '';
+        $providerMessage = $providerMessage !== ''
+            ? substr(preg_replace('/[\r\n\t]+/', ' ', $providerMessage), 0, 240)
+            : '';
+
+        // Groq reports free-tier token-per-minute overruns as HTTP 413 with
+        // code "rate_limit_exceeded", not just HTTP 429.
+        if ($status === 429 || $status === 413 || $providerCode === 'rate_limit_exceeded') {
+            error_log('Groq rate/token limit reached (HTTP ' . $status
+                . ($providerMessage !== '' ? ': ' . $providerMessage : '') . ').');
             return $this->fail('rate_limited');
         }
 
         if ($status < 200 || $status >= 300) {
-            error_log('Groq returned HTTP ' . $status . '.');
+            error_log('Groq returned HTTP ' . $status
+                . ($providerMessage !== '' ? ': ' . $providerMessage : '') . '.');
             if ($status >= 500) {
                 return $this->fail('server_error');
             }

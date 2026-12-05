@@ -72,18 +72,37 @@ class AIKnowledgeGap
         return $this->cleanFaqRows($stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    public function formatFaqContext(array $faqs): string
+    public function formatFaqContext(array $faqs, int $maxChars = 0): string
     {
         $blocks = [];
         foreach ($faqs as $faq) {
+            $question = (string) ($faq['question'] ?? '');
+            $answer = (string) ($faq['answer'] ?? '');
+            $keywords = (string) ($faq['keywords'] ?? '');
+
+            if ($maxChars > 0) {
+                $question = $this->truncate($question, $maxChars);
+                $answer = $this->truncate($answer, $maxChars);
+                $keywords = $this->truncate($keywords, min($maxChars, 200));
+            }
+
             $blocks[] = '<community_faq id="' . (int) $faq['id'] . '">' . "\n"
-                . 'question: ' . $faq['question'] . "\n"
-                . 'answer: ' . $faq['answer'] . "\n"
-                . 'keywords: ' . $faq['keywords'] . "\n"
+                . 'question: ' . $question . "\n"
+                . 'answer: ' . $answer . "\n"
+                . 'keywords: ' . $keywords . "\n"
                 . '</community_faq>';
         }
 
         return implode("\n", $blocks);
+    }
+
+    private function truncate(string $text, int $maxChars): string
+    {
+        $text = trim($text);
+        if ($maxChars > 0 && mb_strlen($text, 'UTF-8') > $maxChars) {
+            return mb_substr($text, 0, $maxChars, 'UTF-8') . '…';
+        }
+        return $text;
     }
 
     public function recordUnanswered(string $question, int $residentId): array

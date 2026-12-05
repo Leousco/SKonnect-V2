@@ -13,9 +13,15 @@
  */
 class AIKnowledgeBase
 {
-    public function build(string $message = ''): string
+    public function build(string $message = '', bool $compact = false): string
     {
         $sections = $this->order($this->sections(), $message);
+
+        if ($compact) {
+            // The overview plus the three most relevant sections are enough
+            // for the token-constrained fallback provider.
+            $sections = array_slice($sections, 0, 4);
+        }
 
         $lines = [
             'Curated guidance about SKonnect. Live portal records are supplied separately and take precedence for specific announcements, events, services, and threads.',

@@ -9,10 +9,20 @@ class GeminiClient
     private $apiKey;
     private $model;
 
-    public function __construct()
+    public function __construct(?string $model = null)
     {
-        $this->apiKey = (string) AIConfig::get('GEMINI_API_KEY', '');
-        $this->model = (string) AIConfig::get('GEMINI_MODEL', 'gemini-3.5-flash-lite');
+        $this->apiKey = self::sanitizeKey((string) AIConfig::get('GEMINI_API_KEY', ''));
+        $this->model = trim($model ?? (string) AIConfig::get('GEMINI_MODEL', 'gemini-3.5-flash-lite'));
+    }
+
+    /**
+     * API keys never contain whitespace. Removing it protects against values
+     * pasted into a hosting dashboard with stray spaces or line breaks, which
+     * would otherwise make libcurl reject the request header.
+     */
+    private static function sanitizeKey(string $key): string
+    {
+        return (string) preg_replace('/[\x00-\x20\x7F]+/', '', $key);
     }
 
     /**
@@ -48,10 +58,15 @@ class GeminiClient
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_TIMEOUT => 15,
+            // Slightly generous windows: a cold container on a hosting platform
+            // can take longer than a warm localhost to resolve and connect.
+            CURLOPT_CONNECTTIMEOUT => 6,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_TCP_KEEPALIVE => 1,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_HTTPHEADER => [
                 'Content-Type: application/json',
+                'Accept: application/json',
                 'x-goog-api-key: ' . $this->apiKey,
             ],
             CURLOPT_POSTFIELDS => $body,

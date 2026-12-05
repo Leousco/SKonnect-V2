@@ -94,7 +94,6 @@
   min-width: 0;
   min-height: 248px;
   border: 1px solid var(--border);
-  border-top: 3px solid #e2e8f0;
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -187,7 +186,6 @@
 
 
 .feed-card {
-  border-top: 3px solid var(--border);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 

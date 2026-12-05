@@ -272,13 +272,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalActionLk   = document.getElementById('modal-action-link');
     const modalOffBadge   = document.getElementById('modal-official-badge');
 
-    const typeIconMap = {
-        service:      '✅',
-        announcement: '📣',
-        new_service:  '🆕',
-        thread:       '💬',
-        system:       '🔔',
+    const typeIconPaths = {
+        service: '<rect x="8" y="2.5" width="8" height="4" rx="1"/>'
+            + '<path d="M16 4.5h2a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2"/>'
+            + '<path d="m9 14 2 2 4-4"/>',
+        announcement: '<path d="m3 11 18-5v12L3 14v-3Z"/>'
+            + '<path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+        new_service: '<circle cx="12" cy="12" r="9"/>'
+            + '<path d="M12 8v8"/><path d="M8 12h8"/>',
+        thread: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>',
+        system: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>'
+            + '<path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        rejected: '<circle cx="12" cy="12" r="9"/>'
+            + '<path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+        'action-required': '<circle cx="12" cy="12" r="9"/>'
+            + '<path d="M12 8v4"/><path d="M12 16h.01"/>',
     };
+
+    function notifIconSvg(name) {
+        const inner = typeIconPaths[name] || typeIconPaths.system;
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" `
+            + `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+    }
 
     const typeTagMap = {
         service:      { label: 'Service Update',    cls: 'tag-service' },
@@ -305,11 +320,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const time       = row.dataset.time  || '';
         const link       = row.dataset.link  || '';
         const isRejected = row.querySelector('.type-rejected') !== null;
+        const isActionRequired = row.querySelector('.type-action-required') !== null;
         const isOfficial = row.querySelector('.notif-official-badge') !== null;
 
         modalTitle.textContent    = title;
         modalTime.textContent     = formatDatetime(time);
-        modalIcon.textContent     = isRejected ? '❌' : (typeIconMap[type] || '🔔');
+        const iconKey = isRejected
+            ? 'rejected'
+            : isActionRequired
+                ? 'action-required'
+                : (typeIconPaths[type] ? type : 'system');
+        modalIcon.className       = 'modal-icon modal-icon-' + iconKey.replace('_', '-');
+        modalIcon.innerHTML       = notifIconSvg(iconKey);
         modalBodyText.textContent = body;
 
         if (modalOffBadge) {

@@ -127,9 +127,6 @@ RoleMiddleware::requireAuth();
                     <span class="skeleton-block skeleton-section-title"></span>
                     <div class="skeleton-steps-row">
                         <?php for ($i = 0; $i < 4; $i++) : ?>
-                        <?php if ($i > 0) : ?>
-                        <span class="skeleton-block skeleton-step-arrow"></span>
-                        <?php endif; ?>
                         <div class="skeleton-step">
                             <span class="skeleton-block skeleton-step-number"></span>
                             <span class="skeleton-block skeleton-step-copy"></span>
@@ -146,7 +143,6 @@ RoleMiddleware::requireAuth();
                             <p>Explore available SK programs and find one you qualify for.</p>
                         </div>
                     </div>
-                    <div class="step-arrow">›</div>
                     <div class="step-item">
                         <div class="step-num">2</div>
                         <div class="step-body">
@@ -154,7 +150,6 @@ RoleMiddleware::requireAuth();
                             <p>Fill out the form and upload your required documents.</p>
                         </div>
                     </div>
-                    <div class="step-arrow">›</div>
                     <div class="step-item">
                         <div class="step-num">3</div>
                         <div class="step-body">
@@ -162,7 +157,6 @@ RoleMiddleware::requireAuth();
                             <p>An SK officer reviews and verifies your submission.</p>
                         </div>
                     </div>
-                    <div class="step-arrow">›</div>
                     <div class="step-item">
                         <div class="step-num">4</div>
                         <div class="step-body">

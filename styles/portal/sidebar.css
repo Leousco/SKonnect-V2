@@ -1,6 +1,11 @@
+/* Portal page background — matches the public site's cream palette */
+body {
+  background: var(--pub-cream, #f7f5ef);
+}
+
 .sidebar {
   width: 250px;
-  background: linear-gradient(160deg, #162c68 0%, #0f2e92 100%);
+  background: #0d1f45;
   color: white;
   height: 100vh;
   position: fixed;
@@ -104,7 +109,7 @@
 
 
 .sidebar-nav li.active a {
-  background: #facc15;
+  background: #f2c418;
   color: #1e3a8a;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(250, 204, 21, 0.35);

@@ -167,6 +167,9 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
+    /* Dark fallback: a frame that is still decoding blends into the navy
+       overlay instead of flashing the cream page background. */
+    background: var(--pub-navy, #0d1f45);
 }
 
 .hero-slideshow img {
@@ -175,26 +178,67 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     opacity: 0;
-    transition: opacity 1.2s ease;
+    z-index: 0;
+    transition: opacity 1.4s var(--pub-ease, ease);
 }
 
 .hero-slideshow img.is-active {
     opacity: 1;
+    z-index: 1;
 }
 
+/* Blue overlay: lighter royal blue scrim behind the copy, image readable on the right */
 .hero-slideshow::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(90deg, rgba(247, 245, 239, 0.98) 0%, rgba(247, 245, 239, 0.95) 40%, rgba(247, 245, 239, 0.58) 68%, rgba(247, 245, 239, 0.08) 100%);
+    background:
+        linear-gradient(90deg, rgba(9, 23, 50, 0.93) 0%, rgba(9, 23, 50, 0.92) 34%, rgba(9, 23, 50, 0.88) 48%, rgba(9, 24, 54, 0.66) 58%, rgba(9, 24, 54, 0.4) 72%, rgba(9, 24, 54, 0.28) 86%, rgba(9, 24, 54, 0.2) 100%),
+        linear-gradient(180deg, rgba(6, 16, 38, 0.12) 0%, rgba(6, 16, 38, 0) 48%, rgba(6, 16, 38, 0.18) 100%);
     opacity: 0;
     transition: opacity 0.4s ease;
 }
 
 .hero-slideshow.has-media::after {
     opacity: 1;
+}
+
+/* Copy over the slideshow */
+.hero-slideshow.has-media ~ .hero-inner .hero-eyebrow {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.hero-slideshow.has-media ~ .hero-inner h1 {
+    color: #fff;
+    text-shadow: 0 2px 24px rgba(5, 16, 38, 0.35);
+}
+
+.hero-slideshow.has-media ~ .hero-inner .hero-description {
+    color: rgba(255, 255, 255, 0.82);
+    text-shadow: 0 1px 16px rgba(5, 16, 38, 0.4);
+}
+
+.hero-slideshow.has-media ~ .hero-inner .btn-primary {
+    background: var(--pub-gold, #f2c418);
+    color: var(--pub-navy, #0d1f45);
+}
+
+.hero-slideshow.has-media ~ .hero-inner .btn-primary:hover {
+    background: var(--pub-gold-hover, #ffd633);
+}
+
+.hero-slideshow.has-media ~ .hero-inner .btn-secondary {
+    border-color: rgba(255, 255, 255, 0.42);
+    background: rgba(255, 255, 255, 0.04);
+    color: #fff;
+}
+
+.hero-slideshow.has-media ~ .hero-inner .btn-secondary:hover {
+    border-color: rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.12);
 }
 
 .hero-inner {
@@ -986,7 +1030,9 @@
 
 @media (max-width: 920px) {
     .hero-slideshow.has-media::after {
-        background: linear-gradient(180deg, rgba(247, 245, 239, 0.98) 0%, rgba(247, 245, 239, 0.94) 70%, rgba(247, 245, 239, 0.86) 100%);
+        background:
+            linear-gradient(180deg, rgba(7, 19, 44, 0.76) 0%, rgba(8, 22, 50, 0.86) 30%, rgba(8, 22, 50, 0.9) 55%, rgba(8, 22, 50, 0.88) 78%, rgba(9, 24, 54, 0.84) 100%),
+            linear-gradient(90deg, rgba(9, 24, 54, 0.12), rgba(9, 24, 54, 0.12));
     }
 
     .kaya-grid,
@@ -1038,7 +1084,7 @@
     }
 
     .hero {
-        min-height: 0;
+        min-height: min(680px, calc(100svh - 68px));
         padding: 56px 0 54px;
     }
 
@@ -1174,6 +1220,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .hero-slideshow img {
+        transition: none;
+    }
+
     .hero-eyebrow,
     .hero h1,
     .hero-description,

@@ -15,7 +15,7 @@ body::-webkit-scrollbar {
 
 
 .services-header {
-    padding: 28px 8%;
+    padding: 24px 8% 18px;
 }
 
 .services-header-inner {
@@ -68,44 +68,39 @@ margin: 0;
 
 
 .pub-how-it-works {
-    padding: 40px 8% 0;
+    padding: 8px 8% 0;
     max-width: 1280px;
     margin: 0 auto;
     box-sizing: border-box;
 }
 
 .pub-steps {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    background: var(--surface, #fff);
-    border: 1px solid var(--border, #d1dae6);
-    border-radius: 12px;
-    box-shadow: var(--shadow, 0 2px 12px rgba(15,37,69,0.08));
-    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px;
+    background: var(--pub-navy, #0d1f45);
+    border-radius: 14px;
+    padding: 38px 44px 40px;
 }
 
 .pub-step {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    flex: 1;
-    min-width: 180px;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
 }
 
 .pub-step-num {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--navy, #0f2545);
-    color: #fff;
-    font-size: 14px;
+    width: 100%;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--pub-gold, #f2c418);
+    font-family: var(--pub-display, "DM Serif Display", Georgia, serif);
+    font-size: 30px;
     font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    line-height: 1;
+    letter-spacing: 0.5px;
 }
 
 .pub-step-body {
@@ -114,24 +109,17 @@ margin: 0;
 }
 
 .pub-step-body strong {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700;
-    color: var(--navy, #0f2545);
-    margin-bottom: 3px;
+    color: #ffffff;
+    margin-bottom: 6px;
 }
 
 .pub-step-body p {
-    font-size: 12px;
-    color: var(--text-muted, #64748b);
-    line-height: 1.5;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.68);
+    line-height: 1.55;
     margin: 0;
-}
-
-.pub-step-arrow {
-    font-size: 22px;
-    color: var(--gold, #c8922a);
-    font-weight: 700;
-    flex-shrink: 0;
 }
 
 
@@ -263,7 +251,6 @@ margin: 0;
 .pub-svc-card {
     background: var(--surface, #fff);
     border: 1px solid var(--border, #d1dae6);
-    border-top: 3px solid var(--border, #d1dae6);
     border-radius: 12px;
     box-shadow: var(--shadow, 0 2px 12px rgba(15,37,69,0.08));
     display: flex;
@@ -272,9 +259,7 @@ margin: 0;
     overflow: hidden;
 }
 
-.pub-svc-card[data-status="open"]    { border-top-color: #22c55e; }
-.pub-svc-card[data-status="limited"] { border-top-color: #f59e0b; }
-.pub-svc-card[data-status="closed"]  { border-top-color: #dc2626; opacity: 0.78;}
+.pub-svc-card[data-status="closed"]  { opacity: 0.78;}
 
 .pub-svc-card:hover {
     box-shadow: var(--shadow-md, 0 4px 24px rgba(15,37,69,0.12));
@@ -917,8 +902,7 @@ margin: 0;
 
 
 @media (max-width: 900px) {
-    .pub-steps { flex-direction: column; align-items: flex-start; }
-    .pub-step-arrow { transform: rotate(90deg); margin-left: 10px; }
+    .pub-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
     .pub-details-meta-grid { grid-template-columns: 1fr 1fr; }
 }
 
@@ -927,8 +911,12 @@ margin: 0;
     .services-header-inner { flex-direction: column; align-items: flex-start; gap: 14px; }
     .pub-header-login-btn { width: 100%; justify-content: center; }
     .pub-how-it-works, .pub-controls, .pub-services-section { padding-left: 5%; padding-right: 5%; }
+    .pub-steps { grid-template-columns: 1fr; gap: 24px; padding: 28px 24px 30px; }
+    .pub-step-num { font-size: 26px; padding-bottom: 12px; margin-bottom: 12px; }
     .pub-services-grid { grid-template-columns: 1fr; }
     .pub-controls { flex-direction: column; align-items: stretch; }
+    /* Reset the horizontal flex-basis so it does not become a height. */
+    .pub-controls-left { flex: 0 0 auto; }
     .pub-controls-left,
     .pub-search-wrap,
     .pub-search-input { width: 100%; max-width: none; }
@@ -1007,7 +995,6 @@ margin: 0;
 .pub-list-table.is-list-view {
     overflow-x: auto;
     border: 1px solid var(--border, #d1dae6);
-    border-top: 3px solid var(--green, #1a7a4a);
     border-radius: 14px;
     background: #fff;
     box-shadow: var(--shadow, 0 2px 12px rgba(15, 37, 69, 0.08));

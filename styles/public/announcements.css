@@ -358,6 +358,11 @@ body::-webkit-scrollbar {
     flex-direction: column;
   }
 
+  /* Reset the horizontal flex-basis so it does not become a height. */
+  .header-controls .search-wrap {
+    flex: 0 0 auto;
+  }
+
   .header-controls .search-wrap,
   .header-controls .search-input,
   .header-controls .filter-category,

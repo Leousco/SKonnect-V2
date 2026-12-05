@@ -106,6 +106,7 @@
 .announcements-section .type-thread       { background: var(--blue); }
 .announcements-section .type-system       { background: #94a3b8; }
 .announcements-section .type-rejected     { background: var(--red) !important; }
+.announcements-section .type-action-required { background: #f59e0b !important; }
 
 
 
@@ -116,20 +117,24 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
     flex-shrink: 0;
     margin: 16px 14px 16px 16px;
     background: transparent;
     color: inherit;
 }
 
-.announcements-section .icon-service             { background: #dcfce7; }
-.announcements-section .icon-announcement        { background: #fef3c7; }
-.announcements-section .icon-new-service         { background: #cffafe; }
-.announcements-section .icon-thread              { background: #dbeafe; }
-.announcements-section .icon-system              { background: #f1f5f9; }
-.announcements-section .icon-rejected            { background: #fee2e2; }
-.announcements-section .icon-action-required     { background: #dcfce7; }
+.announcements-section .notif-icon-wrap svg {
+    width: 20px;
+    height: 20px;
+}
+
+.announcements-section .icon-service             { background: #dcfce7; color: #166534; }
+.announcements-section .icon-announcement        { background: #fef3c7; color: #92400e; }
+.announcements-section .icon-new-service         { background: #cffafe; color: #0e7490; }
+.announcements-section .icon-thread              { background: #dbeafe; color: #1e40af; }
+.announcements-section .icon-system              { background: #f1f5f9; color: #475569; }
+.announcements-section .icon-rejected            { background: #fee2e2; color: #b91c1c; }
+.announcements-section .icon-action-required     { background: #fffbeb; color: #b45309; }
 
 
 
@@ -192,6 +197,12 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
     white-space: nowrap;
+}
+
+.notif-official-badge svg {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
 }
 
 
@@ -287,6 +298,18 @@
     height: 13px;
 }
 
+#mark-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.notif-mark-all-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
 .announcements-section .mark-read-btn:hover {
     background: #dcfce7;
     border-color: #86efac;
@@ -315,10 +338,15 @@
 }
 
 .notif-empty-icon {
-    font-size: 48px;
+    display: flex;
+    justify-content: center;
     margin-bottom: 16px;
-    opacity: 1;
-    filter: saturate(1.2) drop-shadow(0 2px 3px rgba(15, 37, 69, 0.16));
+    color: var(--text-muted);
+}
+
+.notif-empty-icon svg {
+    width: 48px;
+    height: 48px;
 }
 
 .notif-empty-title {
@@ -386,12 +414,24 @@
     border-radius: 10px;
     background: var(--navy);
     color: white;
-    font-size: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
+
+.modal-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.modal-icon-service           { background: #dcfce7; color: #166534; }
+.modal-icon-announcement      { background: #fef3c7; color: #92400e; }
+.modal-icon-new-service       { background: #cffafe; color: #0e7490; }
+.modal-icon-thread            { background: #dbeafe; color: #1e40af; }
+.modal-icon-system            { background: #f1f5f9; color: #475569; }
+.modal-icon-rejected          { background: #fee2e2; color: #b91c1c; }
+.modal-icon-action-required   { background: #fffbeb; color: #b45309; }
 
 .modal-header h3 {
     font-size: 16px;

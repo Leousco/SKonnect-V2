@@ -72,94 +72,9 @@ body {
   font-family: var(--pub-sans, "DM Sans", Arial, sans-serif);
 }
 
-.navbar-container {
-  width: min(100%, 1240px);
-  margin: 0 auto;
-  padding: 0 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  height: 76px;
-}
-
-.navbar-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
-  text-decoration: none;
-  flex-shrink: 0;
-}
-
-.navbar-logo img {
-  width: 38px;
-  height: 38px;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255,255,255,0.18);
-}
-
-.navbar-wordmark {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-}
-
-.navbar-name {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #fff;
-}
-
-.navbar-sub {
-  margin-top: 3px;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: rgba(255,255,255,0.58);
-}
-
-.navbar-menu {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.navbar-menu li:last-child {
-  margin-left: 16px;
-}
-
-/* Back to Home — identical to the Login button on the public navbar */
-.navbar-menu li:last-child a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 22px;
-  background: var(--pub-gold, #f2c418);
-  color: var(--pub-navy, #0d1f45);
-  font-size: 13.5px;
-  font-weight: 600;
-  border-radius: 6px;
-  text-decoration: none;
-  line-height: 1;
-  transition: background-color 0.2s ease;
-}
-
-.navbar-menu li:last-child a svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.navbar-menu li:last-child a:hover {
-  background: var(--pub-gold-hover, #ffd633);
-  color: var(--pub-navy, #0d1f45);
-}
+/* The navbar layout, links and responsive rules live in navbar.css so the
+   auth pages stay in sync with the public navbar. Only the transparent
+   overlay treatment above is specific to this page. */
 
 /* ─── Hero inner layout ───────────────────────────────────── */
 

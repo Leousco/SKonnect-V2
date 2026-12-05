@@ -269,11 +269,10 @@
 .svc-card {
   background: var(--off-surface);
   border: 1.5px solid var(--off-border);
-  border-top: 3px solid var(--off-border);
   border-radius: var(--off-radius);
   display: flex;
   flex-direction: column;
-  transition: box-shadow 0.2s, transform 0.2s, border-top-color 0.2s;
+  transition: box-shadow 0.2s, transform 0.2s;
   position: relative;
   overflow: hidden;
   height: 100%;
@@ -282,14 +281,6 @@
 .svc-card:hover {
   box-shadow: var(--off-shadow-md);
   transform: translateY(-2px);
-}
-
-
-.svc-card[data-status="active"] {
-  border-top-color: var(--off-green);
-}
-.svc-card[data-status="inactive"] {
-  border-top-color: var(--off-coral);
 }
 
 

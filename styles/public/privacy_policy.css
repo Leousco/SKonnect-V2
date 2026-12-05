@@ -292,7 +292,8 @@
 
 @media (max-width: 600px) {
   .privacy-main {
-    padding: 20px 14px 32px;
+    /* Clear the fixed 68px navbar so the card is not hidden behind it. */
+    padding: 88px 14px 32px;
   }
 
   .privacy-card {

@@ -111,31 +111,28 @@ if (!empty($_SESSION['user_id'])) {
         <section class="pub-how-it-works card-animating" style="animation-delay:55ms;">
             <div class="pub-steps">
                 <div class="pub-step">
-                    <div class="pub-step-num">1</div>
+                    <div class="pub-step-num">01</div>
                     <div class="pub-step-body">
                         <strong>Browse Services</strong>
                         <p>Explore available SK programs and find one you qualify for.</p>
                     </div>
                 </div>
-                <div class="pub-step-arrow">›</div>
                 <div class="pub-step">
-                    <div class="pub-step-num">2</div>
+                    <div class="pub-step-num">02</div>
                     <div class="pub-step-body">
                         <strong>Log In &amp; Apply</strong>
                         <p>Create an account or log in to submit your service request.</p>
                     </div>
                 </div>
-                <div class="pub-step-arrow">›</div>
                 <div class="pub-step">
-                    <div class="pub-step-num">3</div>
+                    <div class="pub-step-num">03</div>
                     <div class="pub-step-body">
                         <strong>SK Review</strong>
                         <p>An SK officer reviews and verifies your submission.</p>
                     </div>
                 </div>
-                <div class="pub-step-arrow">›</div>
                 <div class="pub-step">
-                    <div class="pub-step-num">4</div>
+                    <div class="pub-step-num">04</div>
                     <div class="pub-step-body">
                         <strong>Get Notified</strong>
                         <p>Receive an update once your request has been processed.</p>

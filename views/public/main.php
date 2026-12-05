@@ -29,6 +29,15 @@ if (!empty($_SESSION['user_id'])) {
 
     <script>document.documentElement.classList.add('js');</script>
 
+    <link
+        rel="preload"
+        as="image"
+        href="../../assets/img/home-hero/7.jpg"
+        imagesrcset="../../assets/img/home-hero/7-1280.jpg 1280w, ../../assets/img/home-hero/7.jpg 1920w"
+        imagesizes="100vw"
+        fetchpriority="high"
+    >
+
     <link rel="stylesheet" href="../../styles/global.css">
     <link rel="stylesheet" href="../../styles/public/main.css">
     <link rel="stylesheet" href="../../styles/public/header.css">
@@ -43,8 +52,50 @@ if (!empty($_SESSION['user_id'])) {
 
     <!-- HERO -->
     <section class="hero">
-        <!-- Add the background slideshow <img> elements here. The active slide needs .is-active. -->
-        <div class="hero-slideshow" id="heroSlideshow" aria-hidden="true"></div>
+        <div class="hero-slideshow" id="heroSlideshow" aria-hidden="true">
+            <img
+                src="../../assets/img/home-hero/7.jpg"
+                srcset="../../assets/img/home-hero/7-1280.jpg 1280w, ../../assets/img/home-hero/7.jpg 1920w"
+                sizes="100vw"
+                alt="" class="is-active" loading="eager" fetchpriority="high" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/3.jpg"
+                srcset="../../assets/img/home-hero/3-1280.jpg 1280w, ../../assets/img/home-hero/3.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/1.jpg"
+                srcset="../../assets/img/home-hero/1-1280.jpg 1280w, ../../assets/img/home-hero/1.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/5.jpg"
+                srcset="../../assets/img/home-hero/5-1280.jpg 1280w, ../../assets/img/home-hero/5.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/2.jpg"
+                srcset="../../assets/img/home-hero/2-1280.jpg 1280w, ../../assets/img/home-hero/2.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/6.jpg"
+                srcset="../../assets/img/home-hero/6-1280.jpg 1280w, ../../assets/img/home-hero/6.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+            <img
+                src="../../assets/img/home-hero/4.jpg"
+                srcset="../../assets/img/home-hero/4-1280.jpg 1280w, ../../assets/img/home-hero/4.jpg 1920w"
+                sizes="100vw"
+                alt="" loading="eager" fetchpriority="low" decoding="async"
+            >
+        </div>
 
         <div class="container hero-inner">
             <div class="hero-content">

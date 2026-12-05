@@ -449,11 +449,22 @@ body {
   }
   .community-search-wrap {
     min-width: unset;
+    /* Reset the horizontal flex-basis so it does not become a height. */
+    flex: 0 0 auto;
   }
 }
 @media (max-width: 640px) {
   .community-feed-page {
     padding: 32px 16px 48px;
+  }
+  .feed-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .new-thread-btn {
+    width: 100%;
+    justify-content: center;
   }
   .community-feed {
     grid-template-columns: 1fr;

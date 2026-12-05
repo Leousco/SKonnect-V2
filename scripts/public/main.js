@@ -14,15 +14,59 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (slides.length) {
       slideshow.classList.add("has-media");
-      slides[0].classList.add("is-active");
+
+      if (!slides[0].classList.contains("is-active")) {
+        slides[0].classList.add("is-active");
+      }
+
+      // Decode every frame up front. The hero photos are large, and decoding
+      // one at swap time left a blank frame before the next image painted.
+      slides.forEach(function (img) {
+        if (typeof img.decode === "function") {
+          img.decode().catch(function () {});
+        }
+      });
 
       if (slides.length > 1 && !reduceMotion) {
+        const FADE_MS = 1400;
         let current = 0;
+        let switching = false;
+
+        function showSlide(index) {
+          const next = slides[index];
+          const previous = slides[current];
+
+          function reveal() {
+            // Fade the next frame in on top of the current one, so the
+            // background never shows through the middle of the crossfade.
+            next.style.zIndex = "1";
+            previous.style.zIndex = "0";
+            next.classList.add("is-active");
+            current = index;
+
+            window.setTimeout(function () {
+              previous.classList.remove("is-active");
+              previous.style.zIndex = "";
+              next.style.zIndex = "";
+              switching = false;
+            }, FADE_MS);
+          }
+
+          if (typeof next.decode === "function") {
+            next.decode().then(reveal, reveal);
+          } else if (next.complete) {
+            reveal();
+          } else {
+            next.addEventListener("load", reveal, { once: true });
+            next.addEventListener("error", reveal, { once: true });
+          }
+        }
+
         window.setInterval(function () {
-          slides[current].classList.remove("is-active");
-          current = (current + 1) % slides.length;
-          slides[current].classList.add("is-active");
-        }, 6000);
+          if (document.hidden || switching) return;
+          switching = true;
+          showSlide((current + 1) % slides.length);
+        }, 6500);
       }
     }
   }

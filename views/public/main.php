@@ -39,7 +39,11 @@ if (!empty($_SESSION['user_id'])) {
 <main>
 
     <section class="hero">
-        <div class="hero-bg"></div>
+        <div class="hero-bg">
+     <div class="hero-slide is-active" style="background-image: url('../../assets/img/waifu1.jpg');"></div>
+     <div class="hero-slide" style="background-image: url('../../assets/img/waifu2.jpg');"></div>
+     <div class="hero-slide" style="background-image: url('../../assets/img/waifu3.jpg');"></div>
+     </div>
         <div class="hero-overlay"></div>
 
         <div class="hero-content">
@@ -212,5 +216,25 @@ if (!empty($_SESSION['user_id'])) {
 <?php include __DIR__ . '/../../components/public/footer.php'; ?>
 
 <script src="../../scripts/public/main.js"></script>
+
+       transition mechanic 67
+<script>
+(function () {
+    const slides = document.querySelectorAll('.hero-slide');
+    if (slides.length < 2) return;
+
+    let current = 0;
+
+    setInterval(function () {
+        const next = (current + 1) % slides.length;
+
+        slides.forEach(slide => slide.classList.remove('is-previous', 'is-active'));
+        slides[current].classList.add('is-previous');
+        slides[next].classList.add('is-active');
+
+        current = next;
+    }, 5000); // transition timer 5000 = 5 secs
+})();
+</script>
 </body>
 </html>

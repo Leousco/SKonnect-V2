@@ -30,9 +30,26 @@ body::-webkit-scrollbar {
 .hero-bg {
     position: absolute;
     inset: 0;
-    background: url("../../assets/img/hero-bg.jpg") center center / cover no-repeat;
     z-index: 0;
-  }
+}
+
+.hero-slide {
+    position: absolute;
+    inset: 0;
+    background: center / cover no-repeat;
+    opacity: 0;
+}
+
+.hero-slide.is-previous {
+    opacity: 1;
+    z-index: 1;
+}
+
+.hero-slide.is-active {
+    opacity: 1;
+    z-index: 2;
+    transition: opacity 1.5s ease-in-out;
+}
   
   .hero-overlay {
     position: absolute;

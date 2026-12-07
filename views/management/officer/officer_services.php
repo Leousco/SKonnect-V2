@@ -191,6 +191,7 @@ RoleMiddleware::requireRole('sk_officer');
                 data-category="<?= $svc['category'] ?>"
                 data-type="<?= $svc['service_type'] ?>"
                 data-status="<?= $svc['status'] ?>"
+                data-created="<?= htmlspecialchars($svc['created_at']) ?>"
                 data-name="<?= strtolower(htmlspecialchars($svc['name'])) ?>">
 
                 <div class="svc-card-body">
@@ -347,6 +348,7 @@ RoleMiddleware::requireRole('sk_officer');
                 data-category="<?= htmlspecialchars($svc['category']) ?>"
                 data-type="<?= htmlspecialchars($svc['service_type']) ?>"
                 data-status="<?= $svc['status'] ?>"
+                data-created="<?= htmlspecialchars($svc['created_at']) ?>"
                 data-name="<?= strtolower(htmlspecialchars($svc['name'])) ?>"
                 data-max-capacity="<?= $hasCapacity ? $svc['max_capacity'] : '' ?>"
                 data-current-count="<?= (int) $svc['current_count'] ?>"
@@ -413,6 +415,12 @@ RoleMiddleware::requireRole('sk_officer');
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
             <p>No services match your current filters.</p>
         </div>
+
+        <nav class="pagination-section svc-pagination" id="svc-pagination" aria-label="Services pages" hidden>
+            <button class="page-btn" id="svc-page-prev" type="button" aria-label="Previous page">Previous</button>
+            <div class="page-numbers" id="svc-page-numbers"></div>
+            <button class="page-btn" id="svc-page-next" type="button" aria-label="Next page">Next</button>
+        </nav>
 
     </main>
 </div>

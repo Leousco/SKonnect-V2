@@ -18,8 +18,6 @@
 
         <nav class="footer-section" aria-label="Help and information">
             <h2>Help and information</h2>
-            <a href="../portal/my_requests_page.php">My Requests</a>
-            <a href="#">FAQs</a>
             <a href="privacy_policy.php">Data Privacy</a>
             <a href="#">Terms of Use</a>
         </nav>

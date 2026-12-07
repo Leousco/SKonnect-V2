@@ -48,7 +48,8 @@ class ServiceModel
             $params[':search'] = '%' . $filters['search'] . '%';
         }
 
-        $sql .= " ORDER BY s.created_at DESC";
+        // Newest first, oldest last, with inactive services always pushed to the end.
+        $sql .= " ORDER BY (s.status <> 'active') ASC, s.created_at DESC, s.id DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

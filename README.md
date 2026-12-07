@@ -167,17 +167,16 @@ Completed:
 - [x] Inconsistent toast design across all user views.
 - [x] Make the notifications on admin users (officer, moderator, admin) a modal.
 - [x] Notifications 'unread' status look on each entry
-- [ ] Update public panel footer
+- [x] Update public panel footer
 - [ ] Make a 404 page (optional)
 
 ### [ PUBLIC SIDE ]
 
 #### Login page
 - [x] No loading visualization when clicking the "Login" button
-- [ ] Forgot Password non functional
 
 #### Registration
-- [ ] No password restrictions
+- [x] No password restrictions
 - [x] No loading visualization on the 'register' button
 
 #### OTP Verification

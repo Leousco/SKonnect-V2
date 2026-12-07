@@ -43,33 +43,8 @@ RoleMiddleware::requireAuth();
             require_once __DIR__ . '/../../backend/controllers/ServiceController.php';
 
             $serviceController = new ServiceController();
+            // ServiceModel::getAll() already returns newest first with inactive services last.
             $services = $serviceController->getAll();
-
-            
-            usort($services, function ($a, $b) {
-                $getPriority = function ($service) {
-                    $isActive = $service['status'] === 'active';
-                    $hasCapacity = $service['max_capacity'] !== null;
-                    $capacityFull = $hasCapacity && $service['current_count'] >= $service['max_capacity'];
-
-                    if ($isActive && !$capacityFull) return 1;
-                    if (
-                        $isActive && $hasCapacity && !$capacityFull &&
-                        ($service['current_count'] / $service['max_capacity']) >= 0.7
-                    ) return 2;
-                    return 3;
-                };
-
-                $priorityA = $getPriority($a);
-                $priorityB = $getPriority($b);
-
-                if ($priorityA === $priorityB) {
-                    
-                    return strcmp($a['name'], $b['name']);
-                }
-
-                return $priorityA - $priorityB;
-            });
 
             $categoryMeta = [
                 'medical'    => ['label' => 'Medical',     'emoji' => '🏥'],

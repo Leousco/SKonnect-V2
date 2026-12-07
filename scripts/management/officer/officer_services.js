@@ -18,6 +18,13 @@
   const listTable = document.getElementById("svc-list-table");
   const viewButtons = Array.from(document.querySelectorAll(".svc-view-button"));
 
+  const svcPagination = document.getElementById("svc-pagination");
+  const svcPageNumbers = document.getElementById("svc-page-numbers");
+  const svcPagePrev = document.getElementById("svc-page-prev");
+  const svcPageNext = document.getElementById("svc-page-next");
+  const SERVICES_PER_PAGE = 9;
+  let currentPage = 1;
+
   const searchInput = document.getElementById("svc-search");
   const selCategory = document.getElementById("svc-category");
   const selType = document.getElementById("svc-type");
@@ -182,6 +189,35 @@
     return Array.from(grid.querySelectorAll(".svc-card"));
   }
 
+  /**
+   * Keep every service list in one order: newest first, oldest last,
+   * with inactive services always pushed to the end.
+   */
+  function sortServiceItems() {
+    const items = Array.from(grid.children).filter((el) =>
+      el.matches(".svc-card, .svc-list-row")
+    );
+    if (items.length < 2) return;
+
+    items.sort((a, b) => {
+      const inactiveA = a.dataset.status === "active" ? 0 : 1;
+      const inactiveB = b.dataset.status === "active" ? 0 : 1;
+      if (inactiveA !== inactiveB) return inactiveA - inactiveB;
+
+      const cardA = a.classList.contains("svc-card") ? 0 : 1;
+      const cardB = b.classList.contains("svc-card") ? 0 : 1;
+      if (cardA !== cardB) return cardA - cardB;
+
+      const createdA = a.dataset.created || "";
+      const createdB = b.dataset.created || "";
+      if (createdA !== createdB) return createdA < createdB ? 1 : -1;
+
+      return Number(b.dataset.id) - Number(a.dataset.id);
+    });
+
+    items.forEach((item) => grid.appendChild(item));
+  }
+
   function updateCardTitleStates() {
     getCards().forEach((card) => {
       const title = card.querySelector(".svc-card-title");
@@ -200,43 +236,116 @@
   requestAnimationFrame(updateCardTitleStates);
   window.addEventListener("resize", () => requestAnimationFrame(updateCardTitleStates));
 
-  function applyFilters() {
+  function getFilteredCards() {
     const q = searchInput.value.toLowerCase().trim();
     const category = selCategory.value;
     const type = selType.value;
     const status = selStatus.value;
 
-    let visible = 0;
-
-    const matches = (el) => {
-      const name = el.dataset.name || "";
+    return getCards().filter((card) => {
+      const name = card.dataset.name || "";
       const matchQ = !q || name.includes(q);
-      const matchCat = category === "all" || el.dataset.category === category;
-      const matchTyp = type === "all" || el.dataset.type === type;
-      const matchSt = status === "all" || el.dataset.status === status;
+      const matchCat = category === "all" || card.dataset.category === category;
+      const matchTyp = type === "all" || card.dataset.type === type;
+      const matchSt = status === "all" || card.dataset.status === status;
       return matchQ && matchCat && matchTyp && matchSt;
-    };
-
-    getCards().forEach((card) => {
-      const show = matches(card);
-      card.style.display = show ? "" : "none";
-      if (show) visible++;
     });
-
-    grid.querySelectorAll(".svc-list-row").forEach((row) => {
-      row.style.display = matches(row) ? "" : "none";
-    });
-
-    countLabel.textContent = `Showing ${visible} service${
-      visible !== 1 ? "s" : ""
-    }`;
-    noResults.style.display = visible === 0 ? "flex" : "none";
   }
 
-  searchInput.addEventListener("input", applyFilters);
-  selCategory.addEventListener("change", applyFilters);
-  selType.addEventListener("change", applyFilters);
-  selStatus.addEventListener("change", applyFilters);
+  function applyFilters() {
+    const matchingCards = getFilteredCards();
+
+    const pageCount = Math.ceil(matchingCards.length / SERVICES_PER_PAGE);
+    currentPage = Math.min(currentPage, Math.max(pageCount, 1));
+
+    const firstItem = (currentPage - 1) * SERVICES_PER_PAGE;
+    const pageCards = new Set(
+      matchingCards.slice(firstItem, firstItem + SERVICES_PER_PAGE)
+    );
+
+    getCards().forEach((card) => {
+      card.style.display = pageCards.has(card) ? "" : "none";
+    });
+
+    // Keep list view in step with card view: both show the same services.
+    const visibleIds = new Set(
+      Array.from(pageCards, (card) => card.dataset.id)
+    );
+    grid.querySelectorAll(".svc-list-row").forEach((row) => {
+      row.style.display = visibleIds.has(row.dataset.id) ? "" : "none";
+    });
+
+    countLabel.textContent = `Showing ${matchingCards.length} service${
+      matchingCards.length !== 1 ? "s" : ""
+    }`;
+    noResults.style.display = matchingCards.length === 0 ? "flex" : "none";
+
+    renderPagination(pageCount);
+  }
+
+  function renderPagination(pageCount) {
+    if (!svcPagination || !svcPageNumbers || !svcPagePrev || !svcPageNext) return;
+
+    svcPagination.hidden = pageCount <= 1;
+    svcPageNumbers.replaceChildren();
+    if (pageCount <= 1) return;
+
+    svcPagePrev.disabled = currentPage === 1;
+    svcPageNext.disabled = currentPage === pageCount;
+
+    const pageItems = new Set([1, pageCount, currentPage - 1, currentPage, currentPage + 1]);
+    let previousNumber = 0;
+
+    Array.from(pageItems)
+      .filter((page) => page >= 1 && page <= pageCount)
+      .sort((a, b) => a - b)
+      .forEach((page) => {
+        if (previousNumber && page - previousNumber > 1) {
+          const ellipsis = document.createElement("span");
+          ellipsis.className = "pagination-ellipsis";
+          ellipsis.textContent = "…";
+          svcPageNumbers.append(ellipsis);
+        }
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `page-num${page === currentPage ? " active" : ""}`;
+        button.textContent = String(page);
+        button.setAttribute("aria-label", `Page ${page}`);
+        button.setAttribute("aria-current", page === currentPage ? "page" : "false");
+        button.addEventListener("click", () => {
+          currentPage = page;
+          applyFilters();
+        });
+        svcPageNumbers.append(button);
+        previousNumber = page;
+      });
+  }
+
+  function resetPageAndFilter() {
+    currentPage = 1;
+    applyFilters();
+  }
+
+  searchInput.addEventListener("input", resetPageAndFilter);
+  selCategory.addEventListener("change", resetPageAndFilter);
+  selType.addEventListener("change", resetPageAndFilter);
+  selStatus.addEventListener("change", resetPageAndFilter);
+
+  svcPagePrev?.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage--;
+      applyFilters();
+    }
+  });
+
+  svcPageNext?.addEventListener("click", () => {
+    const pageCount = Math.ceil(getFilteredCards().length / SERVICES_PER_PAGE);
+    if (currentPage < pageCount) {
+      currentPage++;
+      applyFilters();
+    }
+  });
 
   const VIEW_STORAGE_KEY = "skonnect.manageServicesView";
 
@@ -820,8 +929,10 @@
         grid.prepend(buildRow(svc));
         grid.prepend(buildCard(svc));
         showToast("Service added", svc.name, "success");
+        currentPage = 1;
       }
 
+      sortServiceItems();
       applyFilters();
       requestAnimationFrame(updateCardTitleStates);
       closeModal();
@@ -882,6 +993,7 @@
 
         updateServiceStatusUI(id, newStatus);
 
+        sortServiceItems();
         applyFilters();
         showToast(
           newStatus === "active" ? "Service activated" : "Service deactivated",
@@ -1041,6 +1153,7 @@
     article.dataset.category = d.category;
     article.dataset.type = d.service_type;
     article.dataset.status = d.status;
+    article.dataset.created = d.created_at || "";
     article.dataset.name = d.name.toLowerCase();
 
     article.innerHTML = `
@@ -1246,6 +1359,7 @@
     row.dataset.category = d.category;
     row.dataset.type = d.service_type;
     row.dataset.status = d.status;
+    row.dataset.created = d.created_at || "";
     row.dataset.name = String(d.name).toLowerCase();
     row.dataset.maxCapacity = hasCapacity ? d.max_capacity : "";
     row.dataset.currentCount = Number(d.current_count || 0);

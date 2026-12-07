@@ -48,19 +48,8 @@ if (!empty($_SESSION['user_id'])) {
     require_once __DIR__ . '/../../backend/controllers/ServiceController.php';
 
     $serviceController = new ServiceController();
+    // ServiceModel::getAll() already returns newest first with inactive services last.
     $services = $serviceController->getAll();
-
-    usort($services, function ($a, $b) {
-        $getPriority = function ($s) {
-            if (($s['status'] ?? 'active') !== 'active') return 4;
-            $hasCapacity  = $s['max_capacity'] !== null;
-            $capacityFull = $hasCapacity && $s['current_count'] >= $s['max_capacity'];
-            return $capacityFull ? 3 : 1;
-        };
-        $pa = $getPriority($a);
-        $pb = $getPriority($b);
-        return $pa !== $pb ? $pa - $pb : strcmp($a['name'], $b['name']);
-    });
 
     $categoryMeta = [
         'medical'     => ['label' => 'Medical',     'emoji' => '🏥'],

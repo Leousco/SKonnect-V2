@@ -563,10 +563,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (images && images.length) {
       imagesEl.innerHTML = images
         .map(
-          (img) =>
-            `<div class="mod-panel-image-item" data-src="../../../${mqEscHtml(img.file_path)}">
-              <img src="../../../${mqEscHtml(img.file_path)}" alt="${mqEscHtml(img.file_name)}" loading="lazy">
-            </div>`
+          (img) => {
+            const src = mqEscHtml(img.url || img.file_path);
+            return `<div class="mod-panel-image-item" data-src="${src}">
+              <img src="${src}" alt="${mqEscHtml(img.file_name)}" loading="lazy">
+            </div>`;
+          }
         )
         .join("");
       imagesEl.style.display = "";

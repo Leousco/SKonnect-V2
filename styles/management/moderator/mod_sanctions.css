@@ -1239,6 +1239,31 @@ body.ms-panel-open {
   border-radius: 20px;
   border: 1px solid;
 }
+.ms-panel-cat-badge.cat-inquiry {
+  background: #ccfbf1;
+  color: #0f766e;
+  border-color: #99f6e4;
+}
+.ms-panel-cat-badge.cat-complaint {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+.ms-panel-cat-badge.cat-suggestion {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: #c4b5fd;
+}
+.ms-panel-cat-badge.cat-event_question {
+  background: #f0e3f3;
+  color: #86198f;
+  border-color: #e4adf1;
+}
+.ms-panel-cat-badge.cat-other {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
 
 
 

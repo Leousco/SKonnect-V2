@@ -230,8 +230,8 @@
 
 .off-left-col > .chart-panel:last-child,
 .off-right-col > .off-activity-panel {
-  height: 400px;
-  flex: 0 0 400px;
+  height: 368px;
+  flex: 0 0 368px;
 }
 
 .requests-table-wrap {
@@ -567,6 +567,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  max-height: 272px;
   overflow-y: auto;
   scrollbar-width: none;
 }

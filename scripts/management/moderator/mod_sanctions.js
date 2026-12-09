@@ -489,7 +489,6 @@ document.addEventListener("DOMContentLoaded", function () {
       <span class="ms-panel-status-badge status-${thread.status}">
         ${thread.status.charAt(0).toUpperCase() + thread.status.slice(1)}
       </span>
-      <span class="ms-panel-report-label">📋 Viewing Reported Content</span>
     `;
 
     
@@ -506,10 +505,10 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
       <div class="ms-panel-counts">
-        <span>💬 ${thread.comment_count} ${
+        <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14" style="vertical-align:-2px;margin-right:3px"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8Z"/></svg>${thread.comment_count} ${
       +thread.comment_count === 1 ? "comment" : "comments"
     }</span>
-        <span>🤝 ${thread.support_count} ${
+        <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14" style="vertical-align:-2px;margin-right:3px"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>${thread.support_count} ${
       +thread.support_count === 1 ? "support" : "supports"
     }</span>
       </div>
@@ -524,12 +523,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (images && images.length) {
       imagesEl.innerHTML = images
         .map(
-          (img) =>
-            `<div class="ms-panel-image-item">
-           <img src="../../../${escHtml(img.file_path)}" alt="${escHtml(
-              img.file_name
-            )}" loading="lazy">
-         </div>`
+          (img) => {
+            const src = escHtml(img.url || img.file_path);
+            return `<div class="ms-panel-image-item">
+           <img src="${src}" alt="${escHtml(img.file_name)}" loading="lazy">
+         </div>`;
+          }
         )
         .join("");
       imagesEl.style.display = "";

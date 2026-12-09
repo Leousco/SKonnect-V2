@@ -150,8 +150,8 @@
 .pub-meta-icon {
     width: 14px;
     height: 14px;
-    object-fit: contain;
-    opacity: 0.55;
+    flex-shrink: 0;
+    display: inline-block;
     vertical-align: middle;
     margin-right: 2px;
 }

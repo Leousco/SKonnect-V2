@@ -244,6 +244,7 @@ margin: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
     gap: 20px;
+    padding-bottom: 8px;
 }
 
 
@@ -263,7 +264,7 @@ margin: 0;
 
 .pub-svc-card:hover {
     box-shadow: var(--shadow-md, 0 4px 24px rgba(15,37,69,0.12));
-    transform: translateY(-2px);
+    transform: translateY(-6px);
 }
 
 .pub-svc-card[data-status="closed"]:hover { transform: none; }

@@ -102,10 +102,13 @@ $date_fmt  = date('F j, Y · g:i A', strtotime($thread['created_at']));
                     </div>
                     <div class="pub-thread-meta-counts">
                         <span>
-                            <img src="../../assets/img/handshake-icon.png" alt="Support" class="pub-meta-icon">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pub-meta-icon"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
                             <?= (int)$thread['support_count'] ?> <?= $thread['support_count'] == 1 ? 'support' : 'supports' ?>
                         </span>
-                        <span>💬 <?= (int)$thread['comment_count'] ?> <?= $thread['comment_count'] == 1 ? 'comment' : 'comments' ?></span>
+                        <span>
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pub-meta-icon"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8Z"/></svg>
+                            <?= (int)$thread['comment_count'] ?> <?= $thread['comment_count'] == 1 ? 'comment' : 'comments' ?>
+                        </span>
                     </div>
                 </div>
 
@@ -189,7 +192,7 @@ $date_fmt  = date('F j, Y · g:i A', strtotime($thread['created_at']));
                                         <?php endif; ?>
                                         <time class="pub-comment-date" datetime="<?= $c['created_at'] ?>"><?= $c_date ?></time>
                                         <span class="pub-comment-support-count">
-                                            <img src="../../assets/img/handshake-icon.png" alt="Support" class="pub-meta-icon">
+                                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pub-meta-icon"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
                                             <?= (int)$c['support_count'] ?>
                                         </span>
                                     </div>

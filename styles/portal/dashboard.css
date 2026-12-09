@@ -1705,8 +1705,8 @@
   display: flex;
   align-items: center;
   text-decoration: none;
-  min-height: 82px;
-  padding: 10px 12px !important;
+  min-height: 92px;
+  padding: 12px !important;
   gap: 12px !important;
   border-radius: 12px !important;
   background: #172b50;
@@ -1718,9 +1718,9 @@
 }
 
 .ann-feature-date {
-  width: 54px;
-  height: 52px;
-  border-radius: 11px;
+  width: 58px;
+  height: 68px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.13);
   color: #fff;
   display: flex;
@@ -1732,17 +1732,18 @@
 }
 
 .ann-feature-date span {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.7px;
   text-transform: uppercase;
   opacity: 0.8;
 }
 
 .ann-feature-date strong {
-  margin-top: 2px;
-  font-size: 20px;
+  margin-top: 3px;
+  font-size: 22px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .ann-feature-content {
@@ -1750,20 +1751,32 @@
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .ann-feature-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 6px 8px;
   color: #c7d2e5;
   font-size: 10px;
   font-weight: 600;
 }
 
 .announcement-featured .ann-badge {
-  padding: 3px 9px;
+  padding: 2px 8px;
+  font-size: 9px;
+  letter-spacing: 0.6px;
+  line-height: 1.4;
+}
+
+.announcement-featured .ann-badge-featured {
+  background: rgba(15, 37, 69, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  color: #facc15;
+  font-weight: 800;
+  letter-spacing: 0.8px;
 }
 
 .ann-feature-title {

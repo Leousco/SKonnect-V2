@@ -60,13 +60,12 @@
             const line = rawLine.trim();
             if (!line) {
                 flushParagraph();
-                flushList();
                 return;
             }
 
             const heading = line.match(/^#{1,3}\s+(.+)$/);
-            const bullet = line.match(/^(?:[-*•])\s+(.+)$/);
-            const numbered = line.match(/^\d+[.)]\s+(.+)$/);
+            const bullet = line.match(/^(?:[-*•–—])\s+(.+)$/);
+            const numbered = line.match(/^(\d+)[.)]\s+(.+)$/);
             if (heading) {
                 flushParagraph();
                 flushList();
@@ -83,9 +82,13 @@
                 if (!list) {
                     list = document.createElement(nextType);
                     listType = nextType;
+                    if (numbered) {
+                        const start = Number(numbered[1]);
+                        if (Number.isSafeInteger(start) && start > 1) list.start = start;
+                    }
                 }
                 const item = document.createElement('li');
-                appendInlineText(item, (bullet || numbered)[1]);
+                appendInlineText(item, bullet ? bullet[1] : numbered[2]);
                 list.append(item);
                 return;
             }
@@ -110,7 +113,7 @@
         appendLoginLink(container);
     };
 
-    const appendMessage = ({ role, content, typing = false, faqIds = [] }) => {
+    const appendMessage = ({ role, content, typing = false, faqIds = [], notice = null }) => {
         const message = document.createElement('div');
         message.className = `ai-chat-message ai-chat-message-${role}`;
         if (typing) message.classList.add('ai-chat-message-typing');
@@ -142,6 +145,17 @@
             formatted.className = 'ai-chat-content';
             appendFormattedReply(formatted, content);
             replyHost.append(formatted);
+            if (notice && typeof notice.text === 'string' && notice.text.trim()) {
+                const forwarded = document.createElement('div');
+                forwarded.className = 'ai-chat-forwarded';
+                forwarded.setAttribute('role', 'status');
+                const forwardedTitle = document.createElement('strong');
+                forwardedTitle.textContent = 'Sent to SK officials';
+                const forwardedText = document.createElement('span');
+                forwardedText.textContent = notice.text.trim();
+                forwarded.append(forwardedTitle, forwardedText);
+                formatted.append(forwarded);
+            }
             const validFaqIds = Array.isArray(faqIds)
                 ? [...new Set(faqIds.filter((id) => Number.isInteger(id) && id > 0))]
                 : [];
@@ -258,18 +272,24 @@
             closeTimer = null;
         }
 
-        panel.setAttribute('aria-hidden', String(!isOpen));
+        if (isOpen) {
+            panel.hidden = false;
+            // Flush the resting state first so the panel always fades in
+            // from opacity 0, including the very first open on page load.
+            void panel.offsetWidth;
+        }
+
         root.classList.toggle('ai-chat--open', isOpen);
         root.classList.toggle('ai-chat--closing', !isOpen);
+        panel.setAttribute('aria-hidden', String(!isOpen));
         button.disabled = isOpen;
         button.setAttribute('aria-expanded', String(isOpen));
         if (isOpen) {
-            panel.hidden = false;
-            input.focus();
+            input.focus({ preventScroll: true });
             scrollToLatest();
         } else {
-            closeTimer = window.setTimeout(finishClose, 500);
-            button.focus();
+            closeTimer = window.setTimeout(finishClose, 420);
+            button.focus({ preventScroll: true });
         }
     };
 
@@ -315,6 +335,7 @@
 
         let reply = fallbackError;
         let faqIds = [];
+        let notice = null;
         let sessionExpired = false;
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 40000);
@@ -334,6 +355,7 @@
             } else if (data && typeof data.message === 'string' && data.message) {
                 reply = data.message;
                 faqIds = Array.isArray(data.faq_ids) ? data.faq_ids : [];
+                notice = data.notice && typeof data.notice === 'object' ? data.notice : null;
             }
         } catch (error) {
         } finally {
@@ -341,7 +363,7 @@
         }
 
         typing.remove();
-        const assistantMessage = appendMessage({ role: 'assistant', content: reply, faqIds });
+        const assistantMessage = appendMessage({ role: 'assistant', content: reply, faqIds, notice });
         if (sessionExpired) {
             appendLoginLink(assistantMessage.querySelector('.ai-chat-content'));
         } else {

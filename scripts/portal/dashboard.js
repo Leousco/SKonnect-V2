@@ -227,7 +227,7 @@
                     <span class="ann-feature-content">
                         <span class="ann-feature-meta">
                             <span class="ann-badge ${badge}">${escapeHtml(featured.category)}</span>
-                            <span>Featured</span>
+                            <span class="ann-badge ann-badge-featured">Featured</span>
                         </span>
                         <span class="ann-feature-title">${escapeHtml(featured.title)}</span>
                     </span>

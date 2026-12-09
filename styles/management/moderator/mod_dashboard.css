@@ -139,9 +139,9 @@
 }
 
 .mod-activity-panel--full .activity-feed {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
-  max-height: 280px;
+  max-height: 350px; /* five rows, ending the list on a whole entry */
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;

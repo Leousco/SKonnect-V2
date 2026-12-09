@@ -76,6 +76,12 @@
     vertical-align: middle;
 }
 
+.svc-icon {
+    color: var(--blue);
+    vertical-align: -2px;
+    margin-right: 6px;
+}
+
 
 .req-cat-tag {
     display: inline-flex;
@@ -136,9 +142,12 @@
 }
 
 .ar-banner-icon {
-    font-size: 20px;
+    color: #0a1ecf;
     flex-shrink: 0;
-    line-height: 1.4;
+    line-height: 1;
+    display: flex;
+    align-items: flex-start;
+    padding-top: 1px;
 }
 
 .ar-banner-body {
@@ -248,14 +257,31 @@
 .modal-icon {
     width: 42px;
     height: 42px;
-    border-radius: 10px;
-    background: var(--navy);
-    color: white;
+    border-radius: 11px;
+    background: #eef3fc;
+    color: var(--navy-mid);
+    border: 1px solid #cad9ee;
     font-size: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+.modal-icon svg {
+    display: block;
+}
+
+.modal-icon--danger {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+.modal-icon--info {
+    background: #eff6ff;
+    color: var(--blue);
+    border-color: #bfdbfe;
 }
 
 .modal-header h3 {
@@ -357,6 +383,11 @@
     margin-bottom: 0;
 }
 
+.req-heading-icon {
+    color: var(--blue);
+    flex-shrink: 0;
+}
+
 
 .submission-details-grid {
     display: grid;
@@ -425,6 +456,9 @@
     font-size: 18px;
     flex-shrink: 0;
     line-height: 1;
+    color: var(--blue);
+    display: flex;
+    align-items: center;
 }
 
 .doc-info {
@@ -697,6 +731,8 @@
     background: var(--surface);
 }
 
+.timeline-dot svg { display: block; }
+
 .timeline-dot.dot-submitted   { background: #eff6ff; border-color: var(--blue); }
 .timeline-dot.dot-review      { background: #fef9c3; border-color: var(--gold); }
 .timeline-dot.dot-approved    { background: #dcfce7; border-color: #22c55e; }
@@ -821,7 +857,13 @@
     font-style: italic;
 }
 
-.no-response-yet span { font-size: 20px; flex-shrink: 0; }
+.no-response-yet span {
+    font-size: 20px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    color: var(--text-muted);
+}
 .no-response-yet p    { margin: 0; line-height: 1.5; }
 
 
@@ -993,6 +1035,9 @@
 .file-drop-icon {
     font-size: 32px;
     line-height: 1;
+    color: var(--blue);
+    display: flex;
+    align-items: center;
 }
 
 .file-drop-text {
@@ -1061,6 +1106,7 @@
     background: var(--surface);
     border: 1px solid #bfdbfe;
     border-radius: 6px;
+    color: var(--blue);
 }
 
 .file-list-info {

@@ -45,7 +45,8 @@ class GroqClient
                 ['role' => 'user', 'content' => $input],
             ],
             'temperature' => 0.2,
-            'max_completion_tokens' => 768,
+            'max_completion_tokens' => 1024,
+            'response_format' => ['type' => 'json_object'],
             'stream' => false,
         ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 

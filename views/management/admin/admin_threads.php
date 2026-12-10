@@ -130,8 +130,8 @@ $cat_labels = [
                                         <span class="adm-status-badge status-<?= $t['status'] ?>"><?= ucfirst($t['status']) ?></span>
                                         <?php if ($is_pinned) : ?>
                                             <span class="adm-pin-indicator">
-                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="11" height="11">
-                                                    <path d="M15.75 1.5a6.75 6.75 0 1 0 0 13.5 6.75 6.75 0 0 0 0-13.5ZM12.75 7.5a.75.75 0 0 0-1.5 0v5.69l-2.22-2.22a.75.75 0 0 0-1.06 1.06l3.5 3.5a.75.75 0 0 0 1.06 0l3.5-3.5a.75.75 0 1 0-1.06-1.06l-2.22 2.22V7.5Z" />
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="11" height="11" aria-hidden="true">
+                                                    <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2Z" />
                                                 </svg>
                                                 Pinned
                                             </span>
@@ -201,14 +201,6 @@ $cat_labels = [
 
                                     
                                     <div class="adm-thread-actions">
-                                        
-                                        <button class="adm-action-btn adm-action-view" data-thread-id="<?= (int)$t['id'] ?>" title="View Thread">
-                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                            </svg>
-                                            View
-                                        </button>
 
                                         
                                         <button class="adm-action-btn adm-action-pin <?= $is_pinned ? 'adm-action-pin--active' : '' ?>" data-thread-id="<?= (int)$t['id'] ?>" title="<?= $is_pinned ? 'Unpin Thread' : 'Pin Thread' ?>">

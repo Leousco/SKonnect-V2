@@ -13,6 +13,20 @@
   
     const MONTHS       = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    const ACTIVITY_ICONS = {
+        thread: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+        comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+        reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>',
+        request_submitted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>',
+        thread_bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+        announcement_bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
+    };
+
+    const ACTIVITY_TONES = {
+        request_submitted: 'service',
+        announcement_bookmark: 'announcement',
+    };
   
     const PHILIPPINE_TIME_ZONE = 'Asia/Manila';
     const todayParts = getPhilippineDateParts();
@@ -155,13 +169,21 @@
         const items = data.data.slice(0, 7);
   
         listEl.innerHTML = items.map(item => {
-            const typeClass = item.type.replace(/_/g, '-');
+            const type  = item.type || 'thread';
+            const tone  = ACTIVITY_TONES[type] || 'community';
+            const icon  = ACTIVITY_ICONS[type] || ACTIVITY_ICONS.thread;
+            const title = (item.title || '').trim();
+            const sub   = title ? item.action_text : '';
+
             return `
                 <div class="activity-item">
-                    <span class="activity-dot ${typeClass}" aria-hidden="true"></span>
+                    <span class="activity-icon activity-icon--${tone}" aria-hidden="true">${icon}</span>
                     <div class="activity-meta">
-                        <p>${escapeHtml(item.description)}</p>
-                        <span class="activity-date">${timeAgo(item.activity_at)}</span>
+                        <div class="activity-head">
+                            <p class="activity-title">${escapeHtml(title || item.action_text)}</p>
+                            <span class="activity-date">${escapeHtml(timeAgo(item.activity_at))}</span>
+                        </div>
+                        ${sub ? `<span class="activity-sub">${escapeHtml(sub)}</span>` : ''}
                     </div>
                 </div>`;
         }).join('');

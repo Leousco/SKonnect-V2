@@ -51,7 +51,8 @@ class DashboardModel
         $stmt = $this->db->prepare("
             SELECT
                 'thread' AS type,
-                CONCAT('You posted a thread: \"', subject, '\"') AS description,
+                'You posted a thread' AS action_text,
+                subject AS title,
                 created_at AS activity_at,
                 id AS ref_id
             FROM threads
@@ -65,7 +66,8 @@ class DashboardModel
         $stmt = $this->db->prepare("
             SELECT
                 'request_submitted' AS type,
-                CONCAT('You submitted a request for \"', sv.name, '\"') AS description,
+                'You submitted a request for' AS action_text,
+                sv.name AS title,
                 sa.submitted_at AS activity_at,
                 sa.id AS ref_id
             FROM service_applications sa
@@ -80,7 +82,8 @@ class DashboardModel
         $stmt = $this->db->prepare("
             SELECT
                 'comment' AS type,
-                CONCAT('You commented on a thread: \"', t.subject, '\"') AS description,
+                'You commented on a thread' AS action_text,
+                t.subject AS title,
                 tc.created_at AS activity_at,
                 tc.thread_id AS ref_id
             FROM thread_comments tc
@@ -95,12 +98,45 @@ class DashboardModel
         $stmt = $this->db->prepare("
             SELECT
                 'reply' AS type,
-                'You replied to a comment' AS description,
+                'You replied to a comment' AS action_text,
+                NULL AS title,
                 cr.created_at AS activity_at,
                 cr.id AS ref_id
             FROM comment_replies cr
             WHERE cr.author_id = :uid AND cr.is_removed = FALSE
             ORDER BY cr.created_at DESC
+            LIMIT 5
+        ");
+        $stmt->execute([':uid' => $userId]);
+        $activities = array_merge($activities, $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+        $stmt = $this->db->prepare("
+            SELECT
+                'thread_bookmark' AS type,
+                'You bookmarked a thread' AS action_text,
+                t.subject AS title,
+                tb.created_at AS activity_at,
+                tb.thread_id AS ref_id
+            FROM thread_bookmarks tb
+            INNER JOIN threads t ON t.id = tb.thread_id
+            WHERE tb.user_id = :uid AND t.is_removed = FALSE
+            ORDER BY tb.created_at DESC
+            LIMIT 5
+        ");
+        $stmt->execute([':uid' => $userId]);
+        $activities = array_merge($activities, $stmt->fetchAll(PDO::FETCH_ASSOC));
+
+        $stmt = $this->db->prepare("
+            SELECT
+                'announcement_bookmark' AS type,
+                'You bookmarked an announcement' AS action_text,
+                a.title AS title,
+                ab.created_at AS activity_at,
+                ab.announcement_id AS ref_id
+            FROM announcement_bookmarks ab
+            INNER JOIN announcements a ON a.id = ab.announcement_id
+            WHERE ab.user_id = :uid AND a.status <> 'deleted'
+            ORDER BY ab.created_at DESC
             LIMIT 5
         ");
         $stmt->execute([':uid' => $userId]);

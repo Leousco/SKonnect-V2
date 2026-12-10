@@ -120,12 +120,10 @@
 .mod-feed-card {
   background: var(--mod-surface-2);
   border: 1.5px solid var(--mod-border);
-  border-top: 3px solid var(--mod-border);
   border-radius: var(--mod-radius);
   display: flex;
   flex-direction: column;
-  transition: box-shadow 0.2s, transform 0.2s, border-top-color 0.2s,
-    opacity 0.2s;
+  transition: box-shadow 0.2s, transform 0.2s, opacity 0.2s;
   position: relative;
   overflow: hidden;
 }
@@ -135,20 +133,9 @@
   transform: translateY(-2px);
 }
 
-.mod-feed-card[data-status="pending"] {
-  border-top-color: var(--mod-accent);
-}
-.mod-feed-card[data-status="responded"] {
-  border-top-color: #3b82f6;
-}
-.mod-feed-card[data-status="resolved"] {
-  border-top-color: #22c55e;
-}
-
 
 .mod-feed-card--removed {
   opacity: 0.62;
-  border-top-color: #94a3b8 !important;
   background: repeating-linear-gradient(
     45deg,
     var(--mod-surface-2),
@@ -156,12 +143,6 @@
     rgba(148, 163, 184, 0.07) 10px,
     rgba(148, 163, 184, 0.07) 20px
   );
-}
-
-
-.mod-feed-card--flagged {
-  border-top-color: #f97316 !important;
-  background: var(--mod-surface-2);
 }
 
 
@@ -379,13 +360,30 @@
 
 .mod-feed-card-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 10px 18px 14px;
   border-top: 1px solid var(--mod-border);
   background: var(--mod-surface);
-  flex-wrap: wrap;
+}
+
+.mod-feed-card-footer .mod-status-toggler {
+  width: 100%;
+}
+
+.mod-feed-card-footer .mod-status-opt {
+  flex: 1;
+  text-align: center;
+}
+
+.mod-feed-card-footer .mod-thread-actions {
+  width: 100%;
+}
+
+.mod-feed-card-footer .mod-action-btn {
+  flex: 1;
+  justify-content: center;
 }
 
 
@@ -468,13 +466,6 @@
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-}
-
-
-.mod-action-view:hover {
-  background: var(--mod-primary);
-  border-color: var(--mod-primary);
-  color: white;
 }
 
 
@@ -1279,8 +1270,7 @@ body.mod-panel-open {
     padding: 16px;
   }
   .mod-feed-card-footer {
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
   .mod-thread-actions {
     flex-wrap: wrap;

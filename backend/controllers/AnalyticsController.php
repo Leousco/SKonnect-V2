@@ -155,7 +155,9 @@ class AnalyticsController
         }
         if ($this->to !== null) {
             $sql .= " AND {$column} < :an_to_exclusive";
-            $params[':an_to_exclusive'] = date('Y-m-d', strtotime($this->to . ' +1 day')) . ' 00:00:00';
+            $params[':an_to_exclusive'] = (new DateTimeImmutable($this->to))
+                ->modify('+1 day')
+                ->format('Y-m-d') . ' 00:00:00';
         }
 
         return $sql;
@@ -294,8 +296,8 @@ class AnalyticsController
         $stmt   = $this->conn->prepare(
             "SELECT COUNT(*)
              FROM users u
-             JOIN user_status us ON us.user_id = u.id
-             WHERE us.is_deleted = FALSE {$range}"
+             LEFT JOIN user_status us ON us.user_id = u.id
+             WHERE COALESCE(us.is_deleted, FALSE) = FALSE {$range}"
         );
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
@@ -326,9 +328,11 @@ class AnalyticsController
         $range  = $this->tsCondition('u.created_at', $params);
         $stmt   = $this->conn->prepare(
             "SELECT COUNT(*)
-             FROM user_status us
-             JOIN users u ON u.id = us.user_id
-             WHERE us.is_active = TRUE AND us.is_banned = FALSE AND us.is_deleted = FALSE {$range}"
+             FROM users u
+             LEFT JOIN user_status us ON us.user_id = u.id
+             WHERE COALESCE(us.is_active, TRUE) = TRUE
+               AND COALESCE(us.is_banned, FALSE) = FALSE
+               AND COALESCE(us.is_deleted, FALSE) = FALSE {$range}"
         );
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
@@ -340,10 +344,10 @@ class AnalyticsController
         $range  = $this->tsCondition('u.created_at', $params);
         $stmt   = $this->conn->prepare(
             "SELECT COUNT(*)
-             FROM user_status us
-             JOIN users u ON u.id = us.user_id
-             WHERE (us.is_active = FALSE OR us.is_banned = TRUE)
-               AND us.is_deleted = FALSE {$range}"
+             FROM users u
+             LEFT JOIN user_status us ON us.user_id = u.id
+             WHERE (COALESCE(us.is_active, TRUE) = FALSE OR COALESCE(us.is_banned, FALSE) = TRUE)
+               AND COALESCE(us.is_deleted, FALSE) = FALSE {$range}"
         );
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
@@ -363,8 +367,8 @@ class AnalyticsController
         $stmt   = $this->conn->prepare(
             "SELECT u.role, COUNT(*) AS cnt
              FROM users u
-             JOIN user_status us ON us.user_id = u.id
-             WHERE us.is_deleted = FALSE {$range}
+             LEFT JOIN user_status us ON us.user_id = u.id
+             WHERE COALESCE(us.is_deleted, FALSE) = FALSE {$range}
              GROUP BY u.role"
         );
         $stmt->execute($params);
@@ -387,17 +391,18 @@ class AnalyticsController
         $granularity = $this->granularityForRange();
         $starts      = $this->bucketStarts($granularity);
         $counts      = $this->bucketCounts(
-            'users u JOIN user_status us ON us.user_id = u.id',
+            'users u LEFT JOIN user_status us ON us.user_id = u.id',
             'u.created_at',
             $granularity,
-            'us.is_deleted = FALSE'
+            'COALESCE(us.is_deleted, FALSE) = FALSE'
         );
 
         $baseStmt = $this->conn->prepare(
             "SELECT COUNT(*)
              FROM users u
-             JOIN user_status us ON us.user_id = u.id
-             WHERE us.is_deleted = FALSE AND u.created_at < :an_base_from"
+             LEFT JOIN user_status us ON us.user_id = u.id
+             WHERE COALESCE(us.is_deleted, FALSE) = FALSE
+               AND u.created_at < :an_base_from"
         );
         $baseStmt->execute([':an_base_from' => $this->from . ' 00:00:00']);
         $running = (int) $baseStmt->fetchColumn();
@@ -426,15 +431,15 @@ class AnalyticsController
              base AS (
                 SELECT COUNT(*) AS user_count
                 FROM users u
-                JOIN user_status us ON us.user_id = u.id
-                WHERE us.is_deleted = FALSE
+                LEFT JOIN user_status us ON us.user_id = u.id
+                WHERE COALESCE(us.is_deleted, FALSE) = FALSE
                   AND u.created_at < date_trunc('month', CURRENT_DATE) - INTERVAL '11 months'
              ),
              monthly AS (
                 SELECT date_trunc('month', u.created_at)::date AS month_start, COUNT(*) AS user_count
                 FROM users u
-                JOIN user_status us ON us.user_id = u.id
-                WHERE us.is_deleted = FALSE
+                LEFT JOIN user_status us ON us.user_id = u.id
+                WHERE COALESCE(us.is_deleted, FALSE) = FALSE
                   AND u.created_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months'
                   AND u.created_at < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
                 GROUP BY date_trunc('month', u.created_at)::date

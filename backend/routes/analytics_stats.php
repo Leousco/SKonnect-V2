@@ -5,13 +5,24 @@
 
 
 
-header('Content-Type: application/json');
+// Keep the response valid JSON even if an include emits incidental output.
+ob_start();
+
+header('Content-Type: application/json; charset=utf-8');
+// Analytics is period-specific; never let a browser, proxy, or CDN reuse a
+// response from a different (or older) filter state.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 require_once __DIR__ . '/../middleware/RoleMiddleware.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../controllers/AnalyticsController.php';
 
 RoleMiddleware::requireAdmin();
+
+if (ob_get_level() > 0) {
+    ob_clean();
+}
 
 $db   = new Database();
 $conn = $db->getConnection();
@@ -42,7 +53,8 @@ try {
         'status' => 'success',
         'data'   => $data,
     ]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    error_log('analytics_stats.php failed: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    echo json_encode(['status' => 'error', 'message' => 'Unable to load analytics for that period.']);
 }

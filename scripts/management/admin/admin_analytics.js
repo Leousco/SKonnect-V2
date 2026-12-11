@@ -48,6 +48,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let activeChart = null;
   let selectedYear = new Date().getFullYear();
   let loadSequence = 0;
+  let lastLoadAt = 0;
   let currentData = null;
 
   // Filter state as it appears in the controls, and the filter that was
@@ -101,7 +102,12 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function seedFilterDefaults() {
-    const today = new Date();
+    // Prefer the server's date so a skewed device clock can't seed a range
+    // that falls outside the records the server actually has.
+    const serverToday = dateFields?.dataset.today || "";
+    const today = isValidISODate(serverToday)
+      ? new Date(`${serverToday}T00:00:00`)
+      : new Date();
     const weekAgo = new Date(today);
     weekAgo.setDate(today.getDate() - 6);
 
@@ -219,6 +225,18 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     syncDateFields();
 
+    // Keep the controls in sync with the range the server actually applied.
+    if (meta.mode !== "all" && meta.from) {
+      filterControls.day = meta.from;
+      filterControls.from = meta.from;
+      if (dayInput) dayInput.value = meta.from;
+      if (fromInput) fromInput.value = meta.from;
+    }
+    if (meta.mode !== "all" && meta.to) {
+      filterControls.to = meta.to;
+      if (toInput) toInput.value = meta.to;
+    }
+
     if (periodLabelEl) periodLabelEl.textContent = appliedFilter.label;
   }
 
@@ -291,6 +309,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   async function load(year) {
     const sequence = ++loadSequence;
+    lastLoadAt = Date.now();
     setLoadingState(true);
 
     const params = new URLSearchParams({ year: String(year) });
@@ -298,9 +317,12 @@ document.addEventListener("DOMContentLoaded", function () {
       params.set("from", appliedFilter.from);
       params.set("to", appliedFilter.to);
     }
+    // Bust any cached copy so a filtered request always reflects current data.
+    params.set("_", String(Date.now()));
 
     try {
       const response = await fetch(`${API_URL}?${params.toString()}`, {
+        cache: "no-store",
         headers: { Accept: "application/json" },
       });
       const json = await response.json();
@@ -1105,6 +1127,22 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   document.getElementById("exportPdfBtn")?.addEventListener("click", exportToPDF);
+
+  // If the page is restored from the back/forward cache (for example after
+  // creating an account in another tab), refresh the figures instead of
+  // leaving a stale snapshot on screen.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) load(selectedYear);
+  });
+
+  // Pull fresh figures when the admin comes back to the tab (for example
+  // after creating a user account in another tab). Throttled so quick
+  // tab switches do not spam the endpoint.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastLoadAt > 15000) {
+      load(selectedYear);
+    }
+  });
 
   seedFilterDefaults();
   syncDateFields();

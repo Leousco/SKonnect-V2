@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/../../../backend/middleware/RoleMiddleware.php';
 RoleMiddleware::requireAdmin();
+
+// The server is the source of truth for "today"; browsers can have a skewed
+// clock or a different timezone, which produced date ranges outside the data.
+$analyticsToday = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -46,7 +50,7 @@ RoleMiddleware::requireAdmin();
                         <button type="button" class="an-mode" data-mode="range" aria-pressed="false">Date range</button>
                     </div>
 
-                    <div class="an-date-fields" id="an-date-fields" hidden>
+                    <div class="an-date-fields" id="an-date-fields" data-today="<?= htmlspecialchars($analyticsToday, ENT_QUOTES, 'UTF-8') ?>" hidden>
                         <label class="an-date-field" data-mode-field="day" hidden>
                             <span>Day</span>
                             <input type="date" id="an-date" aria-label="Select a report date">

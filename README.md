@@ -40,6 +40,8 @@ Set at minimum:
 
 If you prefer a file over dashboard variables, uploading the `.env` as a Render Secret File also works: Kaya reads `/etc/secrets/.env` automatically.
 
+> **Email on Render/Vercel:** these hosts block outbound SMTP (ports 25, 465 and 587), so Gmail SMTP cannot deliver there. Keep `BREVO_API_KEY` and `EMAIL_FROM` configured: the app detects Render/Vercel and sends over Brevo's HTTPS API automatically, and also falls back to it whenever an SMTP send fails. You can force it with `EMAIL_PROVIDER=brevo`. In Brevo, verify the `EMAIL_FROM` sender and either disable the API key's IP restriction or authorize the host's outbound IPs, otherwise Brevo answers `401 unauthorized`.
+
 If Kaya replies “Kaya is unavailable right now”, open the Render logs and look for `Kaya providers unavailable (gemini=..., groq=...)`. `missing_credentials` means the container could not see that key, so add it to the service's environment variables. Values pasted into the dashboard are trimmed automatically, but make sure no accidental blank lines or quotes are saved with a key.
 
 ## System Users

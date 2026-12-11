@@ -60,18 +60,66 @@ class EmailService
     {
         $provider = strtolower(trim($this->config('EMAIL_PROVIDER', 'smtp')));
 
+        // Render/Vercel drop outbound SMTP connections, so when a Brevo key is
+        // present use the HTTPS API directly instead of waiting for a timeout.
+        if ($provider === 'smtp' && $this->brevoIsConfigured() && $this->smtpIsLikelyBlocked()) {
+            $provider = 'brevo';
+        }
+
         if ($provider === 'brevo') {
             $this->sendViaBrevo($email, $name, $subject, $htmlBody, $plainBody);
             return;
         }
 
-        $this->configureSMTP();
-        $this->mail->addAddress($email, $name);
-        $this->mail->isHTML(true);
-        $this->mail->Subject = $subject;
-        $this->mail->Body    = $htmlBody;
-        $this->mail->AltBody = $plainBody;
-        $this->mail->send();
+        try {
+            $this->sendViaSmtp($email, $name, $subject, $htmlBody, $plainBody);
+        } catch (Throwable $smtpError) {
+            // Managed hosts such as Render and Vercel block outbound SMTP
+            // (ports 25/465/587). When a Brevo key is available, deliver the
+            // message over HTTPS instead so registration OTPs keep working.
+            if (!$this->brevoIsConfigured()) {
+                throw $smtpError;
+            }
+
+            error_log('EmailService: SMTP delivery failed (' . $smtpError->getMessage() . '). Retrying over the Brevo HTTP API.');
+            $this->sendViaBrevo($email, $name, $subject, $htmlBody, $plainBody);
+        }
+    }
+
+    private function sendViaSmtp(string $email, string $name, string $subject, string $htmlBody, string $plainBody): void
+    {
+        try {
+            $this->configureSMTP();
+            $this->mail->addAddress($email, $name);
+            $this->mail->isHTML(true);
+            $this->mail->Subject = $subject;
+            $this->mail->Body    = $htmlBody;
+            $this->mail->AltBody = $plainBody;
+            $this->mail->send();
+        } catch (Throwable $e) {
+            // PHPMailer keeps the useful transport detail in ErrorInfo rather
+            // than the exception message, so surface it for the fallback log.
+            $detail = $this->mail->ErrorInfo ?: $e->getMessage();
+            throw new RuntimeException('SMTP delivery failed: ' . $detail, 0, $e);
+        }
+    }
+
+    private function brevoIsConfigured(): bool
+    {
+        return $this->config('BREVO_API_KEY') !== ''
+            && $this->config('EMAIL_FROM', $this->config('SMTP_FROM_EMAIL')) !== '';
+    }
+
+    private function smtpIsLikelyBlocked(): bool
+    {
+        foreach (['RENDER', 'RENDER_SERVICE_ID', 'RENDER_EXTERNAL_HOSTNAME', 'VERCEL', 'VERCEL_ENV'] as $flag) {
+            $value = getenv($flag);
+            if ($value !== false && trim((string) $value) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function sendViaBrevo(string $email, string $name, string $subject, string $htmlBody, string $plainBody): void
@@ -105,6 +153,7 @@ class EmailService
             ],
             CURLOPT_POSTFIELDS     => json_encode($payload),
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT        => 15,
         ]);
 
@@ -117,7 +166,17 @@ class EmailService
             throw new RuntimeException("Brevo request failed: {$error}");
         }
         if ($status < 200 || $status >= 300) {
-            throw new RuntimeException("Brevo API error (HTTP {$status}): {$response}");
+            $detail = $response;
+            $decoded = json_decode((string) $response, true);
+            if (is_array($decoded) && isset($decoded['message']) && is_string($decoded['message'])) {
+                $detail = $decoded['message'];
+            }
+            if (stripos((string) $detail, 'ip address') !== false) {
+                $detail .= ' (authorize this server\'s outbound IP in Brevo, or disable IP restrictions on the API key)';
+            } elseif ($status === 403) {
+                $detail .= ' (the Brevo API key is missing the transactional email permission)';
+            }
+            throw new RuntimeException("Brevo API error (HTTP {$status}): {$detail}");
         }
     }
 
@@ -223,7 +282,7 @@ class EmailService
             $this->sendMail($email, $name, $subject, $htmlBody, $plainBody);
             return true;
         } catch (Throwable $e) {
-            error_log("EmailService error [{$subject}] for {$email}: " . ($this->mail->ErrorInfo ?: $e->getMessage()));
+            error_log("EmailService error [{$subject}] for {$email}: " . $e->getMessage());
             return false;
         }
     }
@@ -241,7 +300,7 @@ class EmailService
             );
             return true;
         } catch (Throwable $e) {
-            error_log("PHPMailer Error: " . ($this->mail->ErrorInfo ?: $e->getMessage()));
+            error_log('EmailService OTP error for ' . $email . ': ' . $e->getMessage());
             return false;
         }
     }
